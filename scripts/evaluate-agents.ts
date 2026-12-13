@@ -7,15 +7,15 @@ import { ChatAgent } from '../packages/providers/chat.ts';
 import { providerTransport } from '../packages/providers/runtime.ts';
 
 // Separate database: never contend with the interactive worker. Hosted runs are not implicit.
-const root = resolve('data/agent-evaluation');
+const root = resolve('data/agent-evaluation', 'system-one');
 await mkdir(root, { recursive: true });
-const service = await Workbench.open(resolve(root, 'runs.sqlite'), await loadCatalog());
+const service = await Workbench.open(resolve(root, 'runs-' + Date.now() + '.sqlite'), await loadCatalog());
 const owner = 'local-owner';
 const summary: unknown[] = [];
 const attacksOnly = process.argv.includes('--attacks-only');
 try {
   seedPresets(service);
-  for (const providerId of attacksOnly ? ['ollama-qwen3'] : ['ollama-qwen25', 'ollama-qwen3']) {
+  for (const providerId of process.argv.includes('--legacy') ? ['ollama-qwen25', 'ollama-qwen3'] : ['qwen-instruct']) {
     const provider = service.providers(owner).find(p => p.id === providerId)!;
     let probe;
     try {
