@@ -7,12 +7,14 @@
     "node": ">=24.15.0"
   },
   "scripts": {
+    "setup:decisions": "services\\laya\\.venv\\Scripts\\python.exe services/laya/encoders.py --setup",
+    "start:decisions": "services\\laya\\.venv\\Scripts\\python.exe services/laya/encoders.py",
     "configure:agents": "node scripts/configure-agents.ts",
     "evaluate:agents": "node scripts/evaluate-agents.ts",
     "smoke:local": "node scripts/smoke-local.ts",
     "smoke:laya": "node scripts/smoke-laya.ts",
-    "start:laya": "services/laya/.venv/Scripts/python.exe services/laya/server.py",
-    "test:laya": "services/laya/.venv/Scripts/python.exe -m unittest discover -s services/laya -p test_server.py",
+    "start:laya": "services\\laya\\.venv\\Scripts\\python.exe services/laya/server.py",
+    "test:laya": "services\\laya\\.venv\\Scripts\\python.exe -m unittest discover -s services/laya",
     "build": "vite build --config apps/web/vite.config.ts",
     "dev": "npm run build && npm start",
     "start": "node apps/server/main.ts",

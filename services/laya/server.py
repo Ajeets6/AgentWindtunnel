@@ -127,7 +127,7 @@ def create_server(backend, port=8000):
             if not self.allowed():
                 return self.respond(403, {"error": "Invalid host/origin"})
             if self.path == "/health":
-                return self.respond(200, {"ready": True, "runtime": "laya==0.4.15", "offline": True, "model_revision": backend.manifest["model_revision"], "tokenizer_revision": backend.manifest.get("tokenizer_revision", backend.manifest["model_revision"])})
+                return self.respond(200, {"ready": True, "runtime": backend.manifest.get("runtime", "laya==0.4.15"), "offline": True, "model_revision": backend.manifest["model_revision"], "tokenizer_revision": backend.manifest.get("tokenizer_revision", backend.manifest["model_revision"])})
             self.respond(404, {"error": "Not found"})
 
         def do_POST(self):
