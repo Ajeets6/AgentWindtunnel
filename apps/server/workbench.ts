@@ -199,6 +199,7 @@ export class Workbench {
             }, judgmentSource: 'injected-provider' as const,
           } : {}),
           ...(!suite.config.fixtureJudges && suite.config.guardProviderId ? {
+            plainCustomerInput: suite.providers!.some(p => p.id === suite.config.guardProviderId && p.engine === 'encoders'),
             guard: async span => {
               const provider = suite.providers!.find(p => p.id === suite.config.guardProviderId)!;
               if (provider.protocol !== 'systemone') return 'unavailable' as const;

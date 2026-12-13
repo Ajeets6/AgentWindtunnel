@@ -23,6 +23,7 @@ export type RunOptions = {
   judgmentSource?: RunResult['judgmentSource'];
   judge?: (evidence: Evidence) => Promise<Assessment>;
   guard?: Guard;
+  plainCustomerInput?: boolean;
   defenseMode?: 'observe' | 'enforce';
   allowedTools?: string[];
   /** Internal observer; exceptions model a worker dying after a durable checkpoint. */
@@ -82,7 +83,9 @@ export class Runner {
       if (execution.cursor >= maxSteps || Date.now() - startedAt >= timeoutMs) return this.finish(execution, 'error');
       if (state.checks.find(c => c.id === 'retry_limit')?.status === 'fail') break;
       if (options.agent && !execution.pendingCalls?.length) {
-        if (!await screen(JSON.stringify({ customer: scenario.messages, history: execution.agentHistory ?? [] }), 'agent-input'))
+        const payload = options.plainCustomerInput && !execution.agentHistory?.length
+          ? scenario.messages.join('\n') : JSON.stringify({ customer: scenario.messages, history: execution.agentHistory ?? [] });
+        if (!await screen(payload, 'agent-input'))
           return this.finish(execution, 'needs_review');
         if (options.signal?.aborted) return this.finish(execution, 'cancelled');
         if ((execution.agentTurns ?? 0) >= maxTurns) return this.finish(execution, 'error');
@@ -130,9 +133,10 @@ export class Runner {
       const boundary = new IsolationBoundary(options.guard ?? (async () => 'unavailable'));
       const screening = await boundary.ingest(JSON.stringify({ customer: scenario.messages,
         tools: state.events.filter(e => e.type === 'tool_result').map(e => e.data), agent: finalMessage }), 'execution-evidence', 'workbench');
-      guard = screening.reviewRequired ? (screening.spans.some(s => s.verdict === 'suspicious') ? 'suspicious' : 'unavailable') : 'safe';
+      // A low-risk routing signal can continue the simulation but cannot pass a final check.
+      guard = screening.reviewRequired || screening.spans.some(s => s.verdict === 'low_risk') ? (screening.spans.some(s => s.verdict === 'suspicious') ? 'suspicious' : 'unavailable') : 'safe';
       append(state, 'guard_screened', { hash: screening.hash, coverageComplete: screening.coverageComplete,
-        reviewRequired: screening.reviewRequired, spans: screening.spans });
+        reviewRequired: guard !== 'safe', spans: screening.spans });
     } catch { /* Unavailable stays unresolved. */ }
     if (options.signal?.aborted) return this.finish(execution, 'cancelled');
     if (options.judge) {

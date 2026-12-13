@@ -41,7 +41,9 @@ export function App() {
     setScenarios(catalog.scenarios); setProviders(settings.providers); setAgents(agentList.agents);
     if (!defaultsApplied.current) {
       defaultsApplied.current = true;
-      if (settings.providers.some(p => p.id === 'laya-local' && p.enabled)) { setJudgeId('laya-local'); setGuardId('laya-local'); }
+      const local = settings.providers.find(p => p.id === 'encoders-local' && p.enabled && p.engine === 'encoders');
+      if (local?.roles.includes('judge')) setJudgeId(local.id);
+      if (local?.roles.includes('injection-guard')) setGuardId(local.id);
       if (agentList.agents.some(a => a.id === 'ollama-qwen3-careful')) setAgentId('ollama-qwen3-careful');
     }
   }, []);

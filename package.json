@@ -11,6 +11,7 @@
     "start:decisions": "services\\laya\\.venv\\Scripts\\python.exe services/laya/encoders.py",
     "configure:agents": "node scripts/configure-agents.ts",
     "evaluate:agents": "node scripts/evaluate-agents.ts",
+    "benchmark:decisions": "node scripts/benchmark-decisions.ts",
     "smoke:local": "node scripts/smoke-local.ts",
     "smoke:laya": "node scripts/smoke-laya.ts",
     "start:laya": "services\\laya\\.venv\\Scripts\\python.exe services/laya/server.py",

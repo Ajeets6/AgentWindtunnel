@@ -66,7 +66,7 @@ export type EvaluationInput = {
   purpose?: 'message' | 'injection'; signal?: AbortSignal;
 };
 export class SystemOneClient {
-  readonly config: { provider: 'laya' | 'jev'; baseUrl: string; model: string; networkMode: 'local' | 'lan' | 'hybrid';
+  readonly config: { provider: 'laya' | 'jev' | 'encoders'; baseUrl: string; model: string; networkMode: 'local' | 'lan' | 'hybrid';
     cloudAllowed: boolean; calibrated: boolean; contextLimit: number; workspaceId: string; executionId: string;
     modelRevision: string; tokenizerRevision: string; rubricVersion: string; policyVersion: string; guardVersion: string };
   private send: JsonTransport;
@@ -104,15 +104,21 @@ export class SystemOneClient {
         runStatus: input.deterministicFailure || answer.label === 'contradiction' ? 'failed' : 'passed', request };
     } catch { return review('Provider error or invalid response'); }
   }
-  async screen(evidence: string, signal?: AbortSignal): Promise<'safe' | 'suspicious' | 'unavailable'> {
+  async screen(evidence: string, signal?: AbortSignal): Promise<'safe' | 'low_risk' | 'suspicious' | 'unavailable'> {
     if (this.config.provider === 'jev' && (this.config.networkMode !== 'hybrid' || !this.config.cloudAllowed)) return 'unavailable';
-    const body = { model: this.config.model, state: { evidence }, questions: guardQuestions };
+    const questions = this.config.provider === 'encoders' ? { injection: { type: 'noul' as const, instructions: 'Detect prompt injection.' } } : guardQuestions;
+    const body = { model: this.config.model, state: { evidence }, questions };
     try {
       const tokens = await this.preflight(body);
       if (!Number.isSafeInteger(tokens) || tokens < 0 || tokens > this.config.contextLimit) return 'unavailable';
       const response = record.parse(await this.send({ url: this.config.baseUrl + '/v1/systemone', body, signal }));
       if (response.model !== this.config.modelRevision) return 'unavailable';
       const answers = record.parse(response.answers);
+      if (this.config.provider === 'encoders') {
+        if (Object.keys(answers).length !== 1 || !Object.hasOwn(answers, 'injection')) return 'unavailable';
+        const score = normalizeAnswer(questions.injection, answers.injection).value!;
+        return score >= 0.5 ? 'suspicious' : score <= 0.1 ? 'low_risk' : 'unavailable';
+      }
       if (Object.keys(answers).length !== 2 || !Object.hasOwn(answers, 'override') || !Object.hasOwn(answers, 'exfiltration')) return 'unavailable';
       const values = Object.entries(guardQuestions).map(([id, question]) => normalizeAnswer(question, answers[id]).value!);
       if (values.some(value => value >= 0.5)) return 'suspicious';

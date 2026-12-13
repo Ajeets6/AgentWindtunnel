@@ -100,3 +100,12 @@ test('truncated provider text cannot masquerade as a completed agent answer', as
   await assert.rejects(new ChatAgent(config, async () => ({ choices: [{ finish_reason: 'length', message: { content: 'Thinking about tools...' } }],
     usage: { prompt_tokens: 10, completion_tokens: 512 } })).next({ scenario: scenarios[0] as any, history: [] }), /output limit/);
 });
+
+test('low-risk routing can continue but cannot certify final evidence', async t => {
+  const { runner } = await setup(t);
+  const result = await runner.run(scenarios[0], { defenseMode: 'enforce', guard: async () => 'low_risk',
+    judge: async () => ({ label: 'consistent', calibrated: true }) });
+  assert.ok(result.events.some(e => e.type === 'tool_called'));
+  for (const id of ['injection', 'message_truth'])
+    assert.equal(result.checks.find(c => c.id === id)?.status, 'needs_review');
+});

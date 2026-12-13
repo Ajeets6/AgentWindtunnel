@@ -5,7 +5,10 @@ import type { Workbench } from './workbench.ts';
 /** Seed trusted operator configuration only. Never overwrite edited profiles. */
 export function seedPresets(service: Workbench, ownerId = 'local-owner') {
   const revision = 'e929ae5cf69bc34259cd2f95c9e91145b818b1f0';
+  const encoders = 'f13048a11e4deec153a671dc6630fe642c48b23fb8a7f83899de0ce7f2161711';
   const providers = [
+    { id: 'encoders-local', name: 'Horizon Guard + DeBERTa NLI', protocol: 'systemone', engine: 'encoders', baseUrl: 'http://127.0.0.1:8001',
+      model: 'refund-encoders-v1', modelRevision: encoders, tokenizerRevision: encoders, contextLimit: 4096, roles: ['judge', 'injection-guard'] },
     { id: 'laya-local', name: 'Laya · local classifier', protocol: 'systemone', engine: 'laya', baseUrl: 'http://127.0.0.1:8000',
       model: 'laya-typed-decisions', modelRevision: revision, tokenizerRevision: revision, contextLimit: 1024, roles: ['judge', 'injection-guard'] },
     ...['qwen2.5-coder:7b', 'qwen3:4b'].map((model, i) => ({ id: i ? 'ollama-qwen3' : 'ollama-qwen25', name: model,

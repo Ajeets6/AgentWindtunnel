@@ -47,7 +47,7 @@ export function decisionClient(provider: ProviderConfig, store: SuiteStore, owne
   const send = providerTransport(provider, store, { ...scope, ownerId, role: scope.role ?? 'judge' }, secrets);
   const cacheSend: JsonTransport = async request => {
     const id = cacheKey({ ownerId, ...scope, provider, request: { url: request.url, body: request.body }, rubricVersion: 'message-v1', guardVersion: 'guard-v1', policyVersion: 'p1' });
-    const cached = store.documents<{ id: string; value: unknown }>(ownerId, 'decision-cache').find(item => item.id === id);
+    const cached = store.document<{ value: unknown }>(ownerId, 'decision-cache', id);
     if (cached) return cached.value;
     const value = await send(request);
     // Cache raw evidence-bound responses. Validation still runs on every hit.

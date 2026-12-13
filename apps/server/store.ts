@@ -64,6 +64,10 @@ export class SuiteStore {
   artifact(id: string, ownerId: string): string | undefined {
     return this.db.prepare('SELECT filename FROM artifacts WHERE id = ? AND owner_id = ?').get(id, ownerId)?.filename as string | undefined;
   }
+  document<T>(owner: string, kind: string, id: string): T | undefined {
+    const row = this.db.prepare('SELECT document FROM documents WHERE owner_id = ? AND kind = ? AND id = ?').get(owner, kind, id);
+    return row ? JSON.parse(row.document as string) as T : undefined;
+  }
   documents<T>(owner: string, kind: string): T[] {
     return this.db.prepare('SELECT document FROM documents WHERE owner_id = ? AND kind = ? ORDER BY rowid').all(owner, kind).map(row => JSON.parse(row.document as string));
   }

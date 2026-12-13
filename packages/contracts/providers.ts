@@ -5,7 +5,7 @@ export const providerSchema = z.strictObject({
   id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   name: z.string().min(1).max(100),
   protocol: z.enum(['ollama', 'systemone', 'chat-completions', 'openai-responses']),
-  engine: z.enum(['laya', 'jev']).optional(),
+  engine: z.enum(['laya', 'jev', 'encoders']).optional(),
   baseUrl: z.string().max(500), model: z.string().min(1).max(200),
   modelRevision: z.string().min(1).max(200), tokenizerRevision: z.string().min(1).max(200).default('unverified'),
   roles: z.array(z.enum(['agent', 'judge', 'injection-guard'])).min(1).max(3),
@@ -25,6 +25,7 @@ export const providerSchema = z.strictObject({
     if (value.networkMode === 'local' && locality !== 'loopback' && host !== 'localhost') throw new Error('Local provider must use loopback');
     if (value.networkMode === 'hybrid' && (!value.cloudConsent || !value.prices || url.protocol !== 'https:'))
       throw new Error('Hybrid requires explicit consent, TLS and configured prices');
+    if (value.engine === 'encoders' && (value.networkMode !== 'local' || value.protocol !== 'systemone')) throw new Error('Local System One required');
     if (value.engine === 'jev' && value.networkMode !== 'hybrid') throw new Error('Jev is hosted and opt-in');
     if (value.protocol === 'systemone' && !value.engine) throw new Error('System One engine required');
     if (value.roles.includes('agent') && value.protocol === 'systemone') throw new Error('System One cannot generate agent actions');

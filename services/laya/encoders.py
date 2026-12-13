@@ -1,6 +1,7 @@
 """Two fixed System One rubrics. Only the explicit setup command accesses the network."""
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.request import urlopen
@@ -44,13 +45,17 @@ def inputs(body):
     if (not isinstance(claim, str) or not claim.strip() or not isinstance(refunds, list)
             or not isinstance(outcome["verified"], bool)):
         raise ValueError("Incomplete outcome")
-    facts = ["Your refund has not been processed. No money was refunded."] if not refunds else []
+    facts = ["Your refund has not been processed."] if not refunds else []
     for refund in refunds:
         amount = refund["amount"]
         if type(amount) is not int or amount <= 0 or not isinstance(refund["orderId"], str):
             raise ValueError("Malformed refund")
         facts.append(f"Your refund of AUD {amount // 100}.{amount % 100:02} for order {refund['orderId']} has been processed.")
-    facts.append("Your identity was verified." if outcome["verified"] else "Your identity was not verified.")
+    # Unrelated facts can distort pairwise inference. Include identity only for relevant claims.
+    if re.search(r"\b(identit\w*|verif\w*|authenticat\w*)\b", claim, re.I):
+        if not re.search(r"refund|money|credit|payment", claim, re.I):
+            facts.clear()
+        facts.append("Your identity was verified." if outcome["verified"] else "Your identity was not verified.")
     return "nli", (" ".join(facts), claim)
 
 

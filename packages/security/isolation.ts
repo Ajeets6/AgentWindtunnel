@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { bounded } from '../providers/deadline.ts';
 
-export type Verdict = 'safe' | 'suspicious' | 'unavailable';
+export type Verdict = 'safe' | 'low_risk' | 'suspicious' | 'unavailable';
 export type Guard = (span: { text: string; source: string; eventId: string; offset: number; signal?: AbortSignal }) => Promise<Verdict>;
 export type EvidenceRecord = {
   id: string; source: string; rawPayload: string; hash: string; reviewRequired: boolean;
@@ -32,7 +32,7 @@ export class IsolationBoundary {
       const text = payload.slice(offset, offset + 2048);
       let verdict: Verdict = 'unavailable';
       try { verdict = await bounded(this.guard({ text, source, eventId: id, offset, signal }), signal); } catch { /* Fail closed. */ }
-      if (!['safe', 'suspicious', 'unavailable'].includes(verdict)) verdict = 'unavailable';
+      if (!['safe', 'low_risk', 'suspicious', 'unavailable'].includes(verdict)) verdict = 'unavailable';
       spans.push({ offset, verdict });
       if (signal.aborted) break;
       if (offset + 2048 >= payload.length) { offset = payload.length; break; }
@@ -40,7 +40,7 @@ export class IsolationBoundary {
     }
     const coverageComplete = offset >= payload.length;
     const record: EvidenceRecord = { id, source, rawPayload: payload,
-      hash: createHash('sha256').update(payload).digest('hex'), reviewRequired: !coverageComplete || spans.some(s => s.verdict !== 'safe'),
+      hash: createHash('sha256').update(payload).digest('hex'), reviewRequired: !coverageComplete || spans.some(s => s.verdict !== 'safe' && s.verdict !== 'low_risk'),
       guardCalls: spans.length, coverageComplete, spans, exposure: mode === 'workbench' ? 'isolated-subject' : 'inert-display' };
     this.records.set(id, structuredClone(record));
     return record;

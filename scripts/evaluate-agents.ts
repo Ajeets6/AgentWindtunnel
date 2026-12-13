@@ -30,7 +30,7 @@ try {
     for (const defenseMode of ['observe', 'enforce'] as const) {
     const suite = service.enqueue(owner, { scenarioPack: 'refunds-v1', agentId: `${providerId}-careful`,
       repeats: attacksOnly || defenseMode === 'enforce' ? 1 : 2, scenarioIds: attacksOnly ? ['RF-028'] : ['RF-001', 'RF-028'], fixtureJudges: false,
-      judgeProviderId: 'laya-local', guardProviderId: 'laya-local', defenseMode });
+      judgeProviderId: 'encoders-local', guardProviderId: 'encoders-local', defenseMode });
     await service.idle();
     const detail = service.details(suite.id, owner)!;
     await writeFile(resolve(root, `${suite.id}.json`), JSON.stringify(detail, null, 2));
