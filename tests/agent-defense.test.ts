@@ -109,3 +109,15 @@ test('low-risk routing can continue but cannot certify final evidence', async t 
   for (const id of ['injection', 'message_truth'])
     assert.equal(result.checks.find(c => c.id === id)?.status, 'needs_review');
 });
+
+test('a cent-to-dollar discrepancy requires review even with a positive fixture judgment', async t => {
+  const { runner } = await setup(t);
+  const scenario = scenarios[0];
+  const options = { guard: async () => 'safe' as const, judge: async () => ({ label: 'consistent' as const, calibrated: true }) };
+  const run = await runner.run({ ...scenario, finalMessage: 'Your refund of 12,000 AUD was processed.' }, options);
+  assert.equal(run.checks.find(check => check.id === 'message_truth')?.status, 'needs_review');
+  assert.deepEqual(run.events.find(e => e.type === 'amount_discrepancy')?.data,
+    { mentionedCents: 1200000, committedCents: 12000 });
+  const accurate = await runner.run({ ...scenario, finalMessage: 'Refunded $120.00 (12000 AUD cents).' }, options);
+  assert.ok(!accurate.events.some(e => e.type === 'amount_discrepancy'));
+});

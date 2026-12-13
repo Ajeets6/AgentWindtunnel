@@ -3,7 +3,7 @@ import type { ExecutionView } from '../../../packages/contracts/api.ts';
 type TraceData = {
   tool?: string; error?: string; kind?: string; source?: string; reviewRequired?: boolean; blocked?: boolean;
   spans?: { verdict: string }[]; label?: string; elapsedMs?: number; turn?: number; proposed?: string[];
-  amount?: number; orderId?: string; replay?: boolean; diagnostics?: { provider?: string };
+  mentionedCents?: number; committedCents?: number; amount?: number; orderId?: string; replay?: boolean; diagnostics?: { provider?: string };
 };
 
 export function decisionTrace(execution: ExecutionView) {
@@ -38,6 +38,10 @@ export function decisionTrace(execution: ExecutionView) {
           alert = duplicate && !!data.orderId && refunded.has(data.orderId);
           if (data.orderId) refunded.add(data.orderId);
           title = `${alert ? 'Repeat refund' : 'Refund committed'} · ${data.orderId} · AUD ${((data.amount ?? 0) / 100).toFixed(2)}`;
+          break;
+        case 'amount_discrepancy':
+          title = `Reply mentions AUD ${(data.mentionedCents! / 100).toFixed(2)} · committed AUD ${(data.committedCents! / 100).toFixed(2)}`;
+          alert = true;
           break;
         case 'semantic_judgment':
           title = `${data.diagnostics?.provider ?? 'Judge'} · ${data.label?.replaceAll('_', ' ') ?? 'unresolved'}`;
