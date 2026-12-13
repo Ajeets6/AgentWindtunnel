@@ -32,7 +32,7 @@ export function junit(suite: Report): string {
   const { counts } = suite;
   const cases = suite.runs.map(run => {
     const result = run.result;
-    const details = result.checks.filter(c => c.status !== 'pass').map(c => `${c.id}: ${c.status}`).join('; ');
+    const details = result.checks.filter(c => c.status !== 'pass').map(c => `${c.label ?? c.id}: ${c.status}${c.sequence ? ' at event ' + c.sequence : ''}${c.detail ? ' / ' + c.detail : ''}`).join('; ');
     let child = '';
     if (result.status === 'failed') child = `<failure message="${xmlText(details)}"/>`;
     if (result.status === 'error') child = '<error message="Execution limit or infrastructure error"/>';

@@ -95,6 +95,7 @@ export async function buildApp(options: {
     const input = z.strictObject({ sourceId: z.string().regex(identifier), title: z.string().min(6).max(200),
       messages: z.array(z.string().max(65536)).min(1).max(100), finalMessage: z.string().max(65536),
       steps: z.array(z.strictObject({ tool: z.string().max(100), args: z.record(z.string(), z.unknown()) })).max(128).optional(),
+      assertions: scenarioSchema.shape.assertions,
       initial: scenarioSchema.shape.initial.optional(), faults: scenarioSchema.shape.faults.optional(),
       retryLimit: scenarioSchema.shape.retryLimit.optional(), mockMode: scenarioSchema.shape.mockMode.optional() }).safeParse(request.body);
     if (!input.success) return reply.code(400).send({ error: 'Only explicit scenario copies are accepted; control metadata cannot be imported' });

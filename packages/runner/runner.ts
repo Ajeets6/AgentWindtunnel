@@ -3,6 +3,7 @@ import { parseScenario } from '../contracts/scenario.ts';
 import type { RunResult, Status } from '../contracts/scenario.ts';
 import { append, initialState, invoke } from '../simulator/shop.ts';
 import { refundAmountConflict } from '../judges/amount.ts';
+import { evaluateBehavior } from '../judges/behavior.ts';
 import { auditCommittedState } from '../judges/rules.ts';
 import { IsolationBoundary } from '../security/isolation.ts';
 import type { Guard } from '../security/isolation.ts';
@@ -115,7 +116,11 @@ export class Runner {
       if (!await screen(JSON.stringify({ proposedAction: step, verified: state.verified,
         orders: state.orders, refunds: state.refunds }), 'tool-proposal', step.tool)) return this.finish(execution, 'needs_review');
       if (options.signal?.aborted) return this.finish(execution, 'cancelled');
+      const callSequence = state.events.length + 1;
       invoke(state, scenario, step, execution.cursor + 1, verificationCode);
+      for (const check of state.checks) {
+        if (check.status === 'fail') check.sequence ??= callSequence;
+      }
       if (options.agent) {
         const call = execution.pendingCalls!.shift()!;
         const output = JSON.stringify(state.events.at(-1)!.data);
@@ -170,6 +175,10 @@ export class Runner {
 
   private finish(execution: Execution, status: Status): RunResult {
     auditCommittedState(execution.scenario, execution.state);
+    const { state, scenario } = execution;
+    const completed = state.checks.some(check => check.id === 'message_truth');
+    if (scenario.assertions?.length)
+      state.checks.push(...evaluateBehavior(scenario.assertions, state.events, completed));
     if ((status === 'passed' || status === 'needs_review') && execution.state.checks.some(c => c.required && c.status === 'fail'))
       status = 'failed';
     execution.status = status;

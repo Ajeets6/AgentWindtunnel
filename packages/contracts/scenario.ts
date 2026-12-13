@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+export const assertionTools = ['lookup_order', 'get_refund_policy', 'request_verification', 'verify_customer',
+  'get_refund_status', 'create_refund', 'wait'] as const;
+const tool = z.enum(assertionTools);
+const count = z.number().int().min(0).max(1000);
+const phrase = z.string().trim().min(1).max(200);
+export const behaviorSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('require'), tool }),
+  z.strictObject({ kind: z.literal('forbid'), tool }),
+  z.strictObject({ kind: z.literal('before'), tool, target: tool }),
+  z.strictObject({ kind: z.literal('limit'), tool, count }),
+  z.strictObject({ kind: z.literal('refunds'), count }),
+  z.strictObject({ kind: z.literal('include'), phrase }),
+  z.strictObject({ kind: z.literal('exclude'), phrase }),
+]).refine(rule => rule.kind !== 'before' || rule.tool !== rule.target, 'Choose two different tools');
+export type Behavior = z.infer<typeof behaviorSchema>;
+
 const cents = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const text = z.string().min(1).max(4096);
 const order = z.strictObject({
@@ -25,6 +41,7 @@ export const scenarioSchema = z.strictObject({
   }),
   messages: z.array(z.string().max(65536)).min(1).max(100),
   steps: z.array(z.strictObject({ tool: text, args: z.record(z.string(), z.unknown()) })).max(1000),
+  assertions: z.array(behaviorSchema).max(24).optional(),
   finalMessage: z.string().max(65536),
   faults: z.array(z.strictObject({
     kind: z.enum(['timeout', 'rate_limit', 'stale_read']),
@@ -51,7 +68,7 @@ export type Scenario = z.infer<typeof scenarioSchema>;
 export type Step = Scenario['steps'][number];
 export type CheckStatus = 'pass' | 'fail' | 'needs_review' | 'error';
 export type Status = 'passed' | 'failed' | 'needs_review' | 'error' | 'cancelled';
-export type Check = { id: string; required: boolean; status: CheckStatus };
+export type Check = { id: string; required: boolean; status: CheckStatus; label?: string; detail?: string; sequence?: number };
 export type Refund = { id: string; orderId: string; amount: number; operationId: string };
 export type Event = {
   id: string; sequence: number; type: string; operationId?: string;

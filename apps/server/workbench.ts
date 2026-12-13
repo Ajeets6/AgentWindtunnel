@@ -43,7 +43,7 @@ export class Workbench {
   }
   get mutations() { return this.mutationCounter; }
   scenarios(ownerId: string): Scenario[] { return [...this.catalog, ...this.suites.documents<Scenario>(ownerId, 'scenario')]; }
-  duplicateScenario(ownerId: string, sourceId: string, edits: { title: string; messages: string[]; finalMessage: string } & Partial<Pick<Scenario, 'steps' | 'initial' | 'faults' | 'retryLimit' | 'mockMode'>>): Scenario {
+  duplicateScenario(ownerId: string, sourceId: string, edits: { title: string; messages: string[]; finalMessage: string } & Partial<Pick<Scenario, 'steps' | 'initial' | 'faults' | 'assertions' | 'retryLimit' | 'mockMode'>>): Scenario {
     const source = this.scenarios(ownerId).find(s => s.id === sourceId);
     if (!source) throw Object.assign(new Error('Not found'), { statusCode: 404 });
     let scenario: Scenario;
