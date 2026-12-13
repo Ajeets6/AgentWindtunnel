@@ -1,5 +1,7 @@
 # AgentWindTunnel guide
 
+> The [current local decision architecture and benchmark](decision-review.md) supersede the original Laya defaults described below.
+
 A local-first refund-agent test workbench. The implemented foundation runs scripted agents against an isolated mock shop, records backend outcomes in SQLite, and reports deterministic failures alongside message judgments.
 
 - [Product idea](../Idea.md)

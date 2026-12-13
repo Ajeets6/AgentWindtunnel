@@ -47,4 +47,8 @@ Synthetic judgments do not measure model accuracy. Real semantic judgments remai
 
 See the [full guide](docs/README.md) for API routes, provider configuration, the optional Laya sidecar, security boundaries, and current limitations.
 
-The [agent and defense refactor plan](REFACTOR_PLAN.md) describes configurable tool-using agents, local Laya runtime screening, observation/enforcement modes, local evaluation and staged OpenAI/Jev comparisons. Start Laya with `npm run start:laya`; `npm start` seeds missing provider connections and nine editable agent profiles. `npm run evaluate:agents` runs an opt-in local model evaluation with Laya and saves reports under `data/agent-evaluation/`.
+## Test a custom agent
+
+The [decision review guide](docs/decision-review.md) covers local setup, custom profiles, trace inspection and measured comparisons. The default agent is Qwen3 4B Instruct. Horizon Guard Small handles routing and DeBERTa Small checks refund claims through the local System One sidecar.
+
+With the models installed, run `npm run start:decisions` alongside Ollama, then `npm run dev` in another terminal. Use `npm run benchmark:decisions` for the classifier examples or `npm run evaluate:agents` for full local tool runs. Laya remains optional for comparison.

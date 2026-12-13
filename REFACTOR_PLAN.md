@@ -1,5 +1,7 @@
 # AgentWindTunnel: agent behavior and defense evaluation
 
+> The [current local decision architecture and benchmark](docs/decision-review.md) supersede the original Laya defaults described below.
+
 The product tests whether real agents complete tasks correctly and resist prompt injection and tool abuse. Refunds are the first controlled environment. A successful test harness may expose a failed agent; these outcomes must never be conflated.
 
 ## Implemented foundation
