@@ -239,7 +239,7 @@ export class Workbench {
         before: execution.scenario.initial,
         after: { now: new Date(execution.state.now).toISOString(), verified: execution.state.verified, orders: execution.state.orders },
         events: execution.state.events, checks: execution.state.checks,
-        messages: execution.scenario.messages, finalMessage: execution.finalMessage ?? execution.scenario.finalMessage, reviews, adjudicatedStatus };
+        messages: execution.scenario.messages, finalMessage: execution.finalMessage ?? (execution.state.events.some(e => e.type === 'agent_message') && suite.config.agentId === 'fixture-safe' ? execution.scenario.finalMessage : ''), reviews, adjudicatedStatus };
     }) }, this.secrets);
   }
   async close(): Promise<void> {

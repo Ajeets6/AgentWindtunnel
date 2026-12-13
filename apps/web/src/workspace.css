@@ -507,3 +507,9 @@
                                                                                                                                                                                                                                                                                                                                               min-width:260px;
                                                                                                                                                                                                                                                                                                                                               max-width:310px}
                                                                                                                                                                                                                                                                                                                                             }
+
+.trace-header { display:flex; align-items:center; justify-content:space-between; margin:16px 0 8px; font-size:12px }
+.trace-header button[aria-pressed=true] { background:#71351f; color:white }
+.trace-alert summary { background:#fff4ea; color:#873b1c; box-shadow:inset 3px 0 #c9632c }
+.trace-title { overflow-wrap:anywhere; flex:1; font-size:11px; line-height:1.5 }
+.trace-time { white-space:nowrap; font-size:10px; font-variant-numeric:tabular-nums }

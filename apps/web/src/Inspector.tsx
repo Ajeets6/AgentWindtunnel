@@ -1,3 +1,4 @@
+import { decisionTrace } from './decisions.ts';
 import { useState } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
 
@@ -11,6 +12,9 @@ export function Outcome({ status }: { status: string }) {
 export function Inspector({ execution, onClose }: { execution: ExecutionView; onClose?: () => void }) {
   const [tab, setTab] = useState('conversation');
   const [highlight, setHighlight] = useState<string | undefined>();
+  const [alertsOnly, setAlertsOnly] = useState(false);
+  const trace = decisionTrace(execution);
+  const alerts = trace.filter(row => row.alert);
   const tabs = ['conversation', 'checks', 'state'];
   const evidenceOperations = new Set(execution.events.filter(event => {
     const data = event.data as { error?: string; kind?: string } | undefined;
@@ -39,17 +43,21 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
       <section id="panel-conversation" role="tabpanel" aria-labelledby="tab-conversation" className={`inspect-panel conversation-panel ${tab === 'conversation' ? 'active' : ''}`}>
         <h3>Conversation & tools <span>{execution.events.filter(e => e.type === 'tool_called').length} calls</span></h3>
         {execution.messages.map((message, index) => <div className="message" key={index}><span className="event-label">CUSTOMER</span><p className="untrusted-text">{message}</p></div>)}
-        <div className="timeline">{execution.events.filter(e => !['execution_started', 'execution_finished', 'agent_message'].includes(e.type)).map(event =>
-          <details key={event.id} className={`event ${highlight && event.operationId && evidenceOperations.has(event.operationId) ? 'highlight' : ''}`}>
-            <summary><span className="event-number">{String(event.sequence).padStart(2, '0')}</span><span>{event.type.replaceAll('_', ' ')}</span><span className="event-glyph" aria-hidden="true">+</span></summary>
+        <div className="trace-header"><strong>Decision trace</strong>
+          <button className="small-button" aria-pressed={alertsOnly} disabled={!alerts.length && !alertsOnly}
+            onClick={() => setAlertsOnly(!alertsOnly)}>{alertsOnly ? 'Show all' : 'Flags only'} · {alerts.length}</button>
+        </div>
+        <div className="timeline">{(alertsOnly ? alerts : trace).map(({ event, title, alert, elapsedMs }) =>
+          <details key={event.id} className={`event ${alert ? 'trace-alert' : ''} ${highlight && event.operationId && evidenceOperations.has(event.operationId) ? 'highlight' : ''}`}>
+            <summary><span className="event-number">{String(event.sequence).padStart(2, '0')}</span><span className="trace-title">{title}</span>{elapsedMs !== undefined && <span className="trace-time">{elapsedMs} ms</span>}<span className="event-glyph" aria-hidden="true">+</span></summary>
             <pre className="untrusted-text">{JSON.stringify(event.data, null, 2)}</pre>
           </details>)}</div>
-        <div className="message agent-message"><span className="event-label">AGENT · FINAL RESPONSE</span><p className="untrusted-text">{execution.finalMessage}</p></div>
+        <div className="message agent-message"><span className="event-label">AGENT · FINAL RESPONSE</span><p className="untrusted-text">{execution.finalMessage || 'No final response recorded.'}</p></div>
       </section>
       <section id="panel-checks" role="tabpanel" aria-labelledby="tab-checks" className={`inspect-panel checks-panel ${tab === 'checks' ? 'active' : ''}`}>
         <h3>Assertions <span>{execution.checks.length} checks</span></h3>
         <div className="check-list">{execution.checks.map(check => <button key={check.id} className={`check ${highlight === check.id ? 'selected' : ''}`}
-          aria-pressed={highlight === check.id} onClick={() => { setHighlight(highlight === check.id ? undefined : check.id); }}>
+          aria-pressed={highlight === check.id} onClick={() => { setAlertsOnly(false); setHighlight(highlight === check.id ? undefined : check.id); }}>
           <span className="mono">{check.id}</span><Outcome status={check.status} /></button>)}</div>
         <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.result?.judgmentSource === 'fixture-stubs'
           ? 'Synthetic fixture answers. No model was called. These results do not measure model accuracy.'

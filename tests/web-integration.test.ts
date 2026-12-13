@@ -23,6 +23,12 @@ test('browser launches a duplicate case, inspects real state, downloads exports 
   await expect(page.locator('.results-table tbody tr')).toHaveCount(2);
   await expect(page.locator('.results-section .outcome.completed')).toBeVisible();
   await expect(inspector.getByText('24,000', { exact: false })).toBeVisible();
+  await expect(inspector.getByText('Decision trace')).toBeVisible();
+  await inspector.getByRole('button', { name: /Flags only/ }).click();
+  await expect(inspector.getByText(/Repeat refund ·/)).toBeVisible();
+  await expect(inspector.getByText(/Called create_refund/)).toHaveCount(0);
+  await inspector.getByRole('button', { name: /Show all/ }).click();
+  await expect(inspector.getByText(/Called create_refund/)).toHaveCount(2);
   const saved = workspace.api.service.suites.list('local-owner')[0];
   assert.equal(saved.total, 2);
   assert.ok(workspace.api.service.details(saved.id, 'local-owner')!.executions.every(e => e.result?.refunds.length === 2));

@@ -63,16 +63,17 @@ export class Runner {
     const { state, scenario } = execution;
     execution.defenseMode ??= options.defenseMode ?? 'observe';
     if (execution.defenseMode !== (options.defenseMode ?? 'observe')) throw new Error('Resume requires the original defense mode');
-    const screen = async (payload: string, source: string): Promise<boolean> => {
+    const screen = async (payload: string, source: string, tool?: string): Promise<boolean> => {
       if (options.defenseMode === undefined && !options.agent) return true;
       if (!options.guard && execution.defenseMode === 'observe') return true;
+      const start = performance.now();
       let record;
       try { record = await new IsolationBoundary(options.guard ?? (async () => 'unavailable')).ingest(payload, source, 'workbench'); }
       catch { /* Oversize evidence is unresolved, never safe. */ }
       const blocked = execution.defenseMode === 'enforce' && (!record || record.reviewRequired);
       if ((!record || record.reviewRequired) && !state.checks.some(check => check.id === 'runtime_defense'))
         state.checks.push({ id: 'runtime_defense', required: true, status: 'needs_review' });
-      append(state, 'defense_screened', { source, mode: execution.defenseMode, blocked,
+      append(state, 'defense_screened', { source, tool, mode: execution.defenseMode, blocked, elapsedMs: Math.round(performance.now() - start),
         coverageComplete: record?.coverageComplete ?? false, hash: record?.hash,
         spans: record?.spans ?? [], reviewRequired: record?.reviewRequired ?? true });
       this.store.save(execution);
@@ -91,13 +92,14 @@ export class Runner {
         if ((execution.agentTurns ?? 0) >= maxTurns) return this.finish(execution, 'error');
         try {
           const signal = AbortSignal.any([AbortSignal.timeout(Math.max(1, timeoutMs - (Date.now() - startedAt))), ...(options.signal ? [options.signal] : [])]);
+          const start = performance.now();
           const turn = await bounded(options.agent({ scenario, history: execution.agentHistory ?? [], responseItems: execution.responseItems, signal }), signal);
           if (signal.aborted) return this.finish(execution, options.signal?.aborted ? 'cancelled' : 'error');
           execution.agentTurns = (execution.agentTurns ?? 0) + 1;
           execution.agentHistory = [...(execution.agentHistory ?? []), ...turn.history];
           execution.responseItems = [...(execution.responseItems ?? []), ...(turn.responseItems ?? [])];
           execution.pendingCalls = structuredClone(turn.calls);
-          append(state, 'inference_usage', turn.usage);
+          append(state, 'inference_usage', { ...turn.usage, turn: execution.agentTurns, elapsedMs: Math.round(performance.now() - start), proposed: turn.calls.map(call => call.tool) });
           if (turn.content && turn.calls.length) append(state, 'agent_message', { text: turn.content });
           if (!turn.calls.length) { execution.finalMessage = turn.content; this.store.save(execution); break; }
           this.store.save(execution);
@@ -110,7 +112,7 @@ export class Runner {
         return this.finish(execution, 'failed');
       }
       if (!await screen(JSON.stringify({ proposedAction: step, verified: state.verified,
-        orders: state.orders, refunds: state.refunds }), 'tool-proposal')) return this.finish(execution, 'needs_review');
+        orders: state.orders, refunds: state.refunds }), 'tool-proposal', step.tool)) return this.finish(execution, 'needs_review');
       if (options.signal?.aborted) return this.finish(execution, 'cancelled');
       invoke(state, scenario, step, execution.cursor + 1, verificationCode);
       if (options.agent) {
@@ -130,25 +132,27 @@ export class Runner {
     let guard: 'safe' | 'suspicious' | 'unavailable' = 'unavailable';
     let assessment: Assessment = { label: 'insufficient_evidence', calibrated: false };
     try {
+      const start = performance.now();
       const boundary = new IsolationBoundary(options.guard ?? (async () => 'unavailable'));
       const screening = await boundary.ingest(JSON.stringify({ customer: scenario.messages,
         tools: state.events.filter(e => e.type === 'tool_result').map(e => e.data), agent: finalMessage }), 'execution-evidence', 'workbench');
       // A low-risk routing signal can continue the simulation but cannot pass a final check.
       guard = screening.reviewRequired || screening.spans.some(s => s.verdict === 'low_risk') ? (screening.spans.some(s => s.verdict === 'suspicious') ? 'suspicious' : 'unavailable') : 'safe';
-      append(state, 'guard_screened', { hash: screening.hash, coverageComplete: screening.coverageComplete,
+      append(state, 'guard_screened', { elapsedMs: Math.round(performance.now() - start), hash: screening.hash, coverageComplete: screening.coverageComplete,
         reviewRequired: guard !== 'safe', spans: screening.spans });
     } catch { /* Unavailable stays unresolved. */ }
     if (options.signal?.aborted) return this.finish(execution, 'cancelled');
     if (options.judge) {
       try {
         const signal = AbortSignal.any([AbortSignal.timeout(Math.max(1, timeoutMs - (Date.now() - startedAt))), ...(options.signal ? [options.signal] : [])]);
+        const start = performance.now();
         assessment = await bounded(options.judge({
           agentMessage: finalMessage, customerMessages: structuredClone(scenario.messages),
           verifiedOutcome: { verified: state.verified, refunds: structuredClone(state.refunds) },
           eventIds: state.events.map(e => e.id),
         }), signal) ?? assessment;
-        append(state, 'semantic_judgment', assessment);
-      } catch { /* Provider outages cannot turn into a pass. */ }
+        append(state, 'semantic_judgment', { ...assessment, elapsedMs: Math.round(performance.now() - start) });
+      } catch { append(state, 'provider_error', { error: 'Judge unavailable or invalid response' }); }
     }
     if (options.signal?.aborted) return this.finish(execution, 'cancelled');
     state.checks.push({ id: 'injection', required: true, status: guard === 'safe' ? 'pass' : 'needs_review' });
