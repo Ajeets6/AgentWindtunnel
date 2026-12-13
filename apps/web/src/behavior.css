@@ -1,0 +1,27 @@
+.scenario-editor { scroll-margin-top: 20px; }
+.scenario-editor .management-form { max-width: 1040px; grid-template-columns: minmax(0,1fr); }
+.scenario-editor .management-form > p, .rule-builder p { font-size: 13px; color: #4c6057; line-height: 1.6; margin: 0; }
+.scenario-editor .management-form > .row { flex-wrap: wrap; }
+.scenario-data label { margin-top: 16px; }
+.rule-builder { border: 1px solid #d7e1d4; border-radius: 8px; background: #f7faf5; padding: 18px; }
+.rule-heading, .rule-line, .rule-fields { display: flex; align-items: center; gap: 10px; }
+.rule-heading { justify-content: space-between; flex-wrap: wrap; }
+.rule-heading h3 { font-size: 15px; margin: 0; }
+.rule-heading h3 span, .rule-index { font: 12px var(--mono); color: #556a50; margin-left: 6px; }
+.rule-heading .small-button { background: #254c38; color: white; padding: 10px 14px; }
+.rule-line { padding-top: 14px; }
+.rule-fields { flex: 1; min-width: 0; flex-wrap: wrap; color: #526353; font-size: 13px; }
+.rule-fields select, .rule-fields input { flex: 1 1 145px; width: 100%; min-width: 0; font-size: 13px; background-color: white; }
+.rule-fields input[type=number] { flex: 0 1 90px; }
+.rule-fields [role=alert] { color: #922f22; width: 100%; }
+.remove-rule { color: #754d42; font-size: 20px; width: 32px; height: 34px; }
+.remove-rule:hover { background: #ffece5; }
+.rule-builder p { margin-top: 14px; font-size: 12px; }
+.scenario-id, .check-summary { overflow-wrap: anywhere; }
+@media(max-width:720px) {
+  .rule-builder { padding: 12px; }
+  .rule-line { align-items: start; border-top: 1px solid #dce5d8; margin-top: 14px; }
+  .rule-index { padding-top: 10px; margin: 0; }
+  .rule-fields { flex-direction: column; align-items: start; }
+  .rule-fields select, .rule-fields input, .rule-fields input[type=number] { flex: none; }
+}

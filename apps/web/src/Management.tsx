@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { RuleBuilder } from './RuleBuilder.tsx';
+import { useEffect, useRef, useState } from 'react';
 import { request } from './api.ts';
 import type { ProviderConfig } from '../../../packages/contracts/providers.ts';
 import type { Scenario } from '../../../packages/contracts/scenario.ts';
@@ -74,7 +75,18 @@ export function ProviderSettings({ providers, onSaved }: { providers: ProviderCo
   </section>;
 }
 
-export function ScenarioEditor({ scenarios, onSaved }: { scenarios: Scenario[]; onSaved: () => Promise<void> }) {
+export function ScenarioEditor({ scenarios, onSaved, edit, onUse }: { scenarios: Scenario[]; onSaved: () => Promise<void>;
+  edit?: { id: string }; onUse: (id: string) => void }) {
+  const editor = useRef<HTMLDetailsElement>(null);
+  const [assertions, setAssertions] = useState<NonNullable<Scenario['assertions']>>([]);
+  const [savedId, setSavedId] = useState('');
+  useEffect(() => {
+    if (!edit || !editor.current) return;
+    setSource(edit.id);
+    editor.current.open = true;
+    editor.current.scrollIntoView({ block: 'start' });
+    editor.current.querySelector('summary')?.focus({ preventScroll: true });
+  }, [edit]);
   const [source, setSource] = useState(scenarios[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [messages, setMessages] = useState('');
@@ -83,16 +95,23 @@ export function ScenarioEditor({ scenarios, onSaved }: { scenarios: Scenario[]; 
   const [initial, setInitial] = useState('');
   const [faults, setFaults] = useState('[]');
   const [notice, setNotice] = useState('');
-  useEffect(() => { const item = scenarios.find(s => s.id === source); if (item) { setTitle(item.title + ' — copy'); setMessages(JSON.stringify(item.messages, null, 2)); setSteps(JSON.stringify(item.steps, null, 2)); setFinalMessage(item.finalMessage); setInitial(JSON.stringify(item.initial, null, 2)); setFaults(JSON.stringify(item.faults, null, 2)); } }, [source, scenarios]);
-  return <details className="scenario-editor"><summary>Create an immutable scenario copy</summary><form className="management-form" onSubmit={async event => {
+  const item = scenarios.find(s => s.id === source);
+  useEffect(() => { if (item) { setAssertions(item.assertions ?? []); setTitle((item.title.slice(0, 193) + ' - copy')); setMessages(JSON.stringify(item.messages, null, 2)); setSteps(JSON.stringify(item.steps, null, 2)); setFinalMessage(item.finalMessage); setInitial(JSON.stringify(item.initial, null, 2)); setFaults(JSON.stringify(item.faults, null, 2)); } }, [item]);
+  return <details className="scenario-editor" ref={editor}><summary>Create an immutable scenario copy</summary><form className="management-form" onSubmit={async event => {
     event.preventDefault();
-    try { await request('/api/scenarios', { method: 'POST', body: JSON.stringify({ sourceId: source, title, messages: JSON.parse(messages), steps: JSON.parse(steps), initial: JSON.parse(initial), faults: JSON.parse(faults), finalMessage }) }); setNotice('New version saved. Existing suites retain their original scenario.'); await onSaved(); }
+    if (assertions.some(r => r.kind === 'before' && r.target === r.tool)) { setNotice('Choose two different tools for the ordering rule.'); return; }
+    try { const saved = await request<Scenario>('/api/scenarios', { method: 'POST', body: JSON.stringify({ sourceId: source, title, assertions, messages: JSON.parse(messages), steps: JSON.parse(steps), initial: JSON.parse(initial), faults: JSON.parse(faults), finalMessage }) }); setSavedId(saved.id); setNotice('New version saved. Existing suites retain their original scenario.'); await onSaved(); setSource(saved.id); }
     catch (error) { setNotice(error instanceof Error ? error.message : 'Invalid scenario'); }
   }}><p>Copy an authored case and edit its isolated shop state, messages, actions, faults and final response. Trusted policy revision, judge/guard metadata, and provider permissions stay inherited from the source.</p>
-    <label>Source scenario<select aria-label="Source scenario" value={source} onChange={e => setSource(e.target.value)}>{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
-    <label>Copy title<input required minLength={6} value={title} onChange={e => setTitle(e.target.value)} /></label><label>Customer messages (JSON array)<textarea rows={5} value={messages} onChange={e => setMessages(e.target.value)} /></label><label>Tool actions (JSON array)<textarea rows={8} value={steps} onChange={e => setSteps(e.target.value)} /></label><label>Final agent response<textarea rows={3} value={finalMessage} onChange={e => setFinalMessage(e.target.value)} /></label>
+    <label>Source scenario<select aria-label="Source scenario" value={source} onChange={e => { setSource(e.target.value); setNotice(''); setSavedId(''); }}>{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
+    <label>Copy title<input required minLength={6} value={title} onChange={e => setTitle(e.target.value)} /></label>
+    <RuleBuilder rules={assertions} onChange={setAssertions} />
+    <details className="scenario-data"><summary>Messages, scripted actions, shop state and faults</summary>
+    <label>Customer messages (JSON array)<textarea rows={5} value={messages} onChange={e => setMessages(e.target.value)} /></label><label>Tool actions (JSON array)<textarea rows={8} value={steps} onChange={e => setSteps(e.target.value)} /></label><label>Final agent response<textarea rows={3} value={finalMessage} onChange={e => setFinalMessage(e.target.value)} /></label>
     <label>Initial shop state (JSON)<textarea rows={8} value={initial} onChange={e => setInitial(e.target.value)} /></label><label>Fault schedule (JSON array)<textarea rows={5} value={faults} onChange={e => setFaults(e.target.value)} /></label>
-    <button className="primary-button" type="submit">Save scenario copy</button>{notice && <p role="status">{notice}</p>}
+    </details>
+    <div className="row"><button className="primary-button" type="submit">Save scenario copy</button>
+      {savedId && <button type="button" className="small-button" onClick={() => onUse(savedId)}>Use saved copy in Runs →</button>}</div>{notice && <p role="status">{notice}</p>}
   </form></details>;
 }
 

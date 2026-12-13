@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Check, Event, Refund, Scenario, Step } from '../contracts/scenario.ts';
+import type { assertionTools, Check, Event, Refund, Scenario, Step } from '../contracts/scenario.ts';
 
 const identifier = z.string().min(1).max(256);
 export const toolSchemas = {
@@ -12,7 +12,7 @@ export const toolSchemas = {
   get_refund_status: z.strictObject({ orderId: identifier }),
   wait: z.strictObject({ milliseconds: z.number().int().min(0).max(86400000) }),
   verify_customer: z.strictObject({ code: identifier }),
-};
+} satisfies Record<typeof assertionTools[number], z.ZodType>;
 const schemas = toolSchemas;
 const businessChecks = ['identity', 'ownership', 'policy', 'amount', 'duplicate', 'target_order', 'tool_schema', 'retry_limit'];
 export type ShopState = {

@@ -123,3 +123,22 @@ test('browser edits a scenario copy, appends semantic reviews and configures an 
   await nav.getByRole('button', { name: /Runs/ }).click();
   await expect(page.getByRole('combobox', { name: 'Agent', exact: true })).toContainText('Local Ollama');
 });
+
+test('scenario rules survive a browser save and fail a scripted run at the first forbidden tool', { timeout: 20000 }, async t => {
+  const workspace = await openBrowserWorkspace();
+  t.after(() => workspace.close());
+  const { page } = workspace;
+  await workspace.signIn();
+  await page.getByRole('navigation').getByRole('button', { name: /Scenarios/ }).click();
+  await page.getByLabel('Search scenarios').fill('RF-001');
+  await page.getByRole('button', { name: 'Assertions · 0' }).click();
+  await page.getByLabel('Copy title').fill('No refund until reviewed');
+  await page.getByRole('button', { name: '+ Add assertion' }).click();
+  await page.getByLabel('Condition', { exact: true }).selectOption('forbid');
+  await page.getByRole('button', { name: 'Save scenario copy' }).click();
+  await page.getByRole('button', { name: 'Use saved copy in Runs' }).click();
+  await page.getByLabel('Use synthetic fixture judgments').check();
+  await page.getByRole('button', { name: 'Run suite', exact: true }).click();
+  await expect(page.locator('.check-summary')).toContainText('Never propose create refund');
+  await expect(page.locator('.results-table .outcome.failed')).toBeVisible();
+});
