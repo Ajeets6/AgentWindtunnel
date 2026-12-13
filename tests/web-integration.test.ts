@@ -159,4 +159,10 @@ test('scenario rules survive a browser save and fail a scripted run at the first
   await flow.locator('.flow-rail').scrollIntoViewIfNeeded();
   await expect(selected).toBeInViewport({ ratio: 0.9 });
   await expect(flow.getByLabel('Selected event evidence')).toContainText('"amount": 12000');
+  await page.getByRole('button', { name: 'Edit assertions' }).click();
+  await expect(page.getByLabel('Condition', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('Count', { exact: true })).toHaveValue('0');
+  await page.getByRole('button', { name: 'Remove assertion 2' }).click();
+  await expect(page.getByLabel('Condition', { exact: true })).toHaveCount(1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 });

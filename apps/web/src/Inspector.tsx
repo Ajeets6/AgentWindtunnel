@@ -10,7 +10,7 @@ export function Outcome({ status }: { status: string }) {
 }
 
 /** Untrusted content is always a React text child; no HTML/Markdown interpretation. */
-export function Inspector({ execution, onClose }: { execution: ExecutionView; onClose?: () => void }) {
+export function Inspector({ execution, onClose, onEdit }: { execution: ExecutionView; onClose?: () => void; onEdit?: () => void }) {
   const [tab, setTab] = useState('conversation');
   const [highlight, setHighlight] = useState<string | undefined>();
   const [sequence, setSequence] = useState<number>();
@@ -21,6 +21,8 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
   const evidenceOperations = new Set(execution.events.filter(event => {
     const data = event.data as { error?: string; kind?: string } | undefined;
     if (!highlight) return false;
+    const anchor = execution.checks.find(check => check.id === highlight)?.sequence;
+    if (anchor !== undefined) return event.sequence === anchor;
     if (highlight === 'tool_schema') return ['invalid_arguments', 'idempotency_conflict'].includes(data?.error ?? '');
     if (highlight === 'retry_limit') return event.type === 'fault' && ['timeout', 'rate_limit'].includes(data?.kind ?? '');
     if (event.type === 'refund_committed') return true;
@@ -31,9 +33,9 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
   return <section className="inspector" aria-label="Run inspector">
     <div className="inspector-heading"><div><p className="eyebrow">RUN INSPECTOR <span className="mono">/ {execution.scenarioId}</span></p>
       <h2>{execution.title}</h2><p className="muted mono">Repeat {execution.repetition} · {execution.result?.judgmentSource === 'fixture-stubs' ? 'Synthetic fixture judgments' : 'Semantics unverified'}</p></div>
-      <div className="row"><Outcome status={execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
+      <div className="row">{onEdit && <button className="small-button" onClick={onEdit}>Edit assertions</button>}<Outcome status={execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
     </div>
-    <RunFlow execution={execution} selected={sequence} onSelect={setSequence} />
+    <RunFlow execution={execution} selected={sequence} onSelect={value => { setSequence(value); setHighlight(undefined); }} />
     <div className="inspector-tabs" role="tablist" aria-label="Inspector panels">{tabs.map(name => <button key={name} role="tab" aria-selected={tab === name} tabIndex={tab === name ? 0 : -1}
       aria-controls={`panel-${name}`} id={`tab-${name}`} onClick={() => setTab(name)} onKeyDown={event => {
         const index = tabs.indexOf(name);
@@ -72,7 +74,7 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
         <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.result?.judgmentSource === 'fixture-stubs'
           ? 'Synthetic fixture answers. No judge model was called. These results do not measure model accuracy.'
           : execution.result?.judgmentSource === 'injected-provider' ? 'Provider diagnostics are available in the timeline. Uncalibrated judgments remain human-gated.' : 'No semantic provider supplied a verified judgment. Required semantics remain in review.'}</p>
-          {highlight && !highlight.startsWith('behavior_') && <p>Highlighted tool events and refund rows supply the backend evidence. Attempted violations can fail even when a write was blocked.</p>}</div>
+          {highlight && evidenceOperations.size > 0 && <p>Highlighted tool events show the related operation. A blocked attempt can still fail a check.</p>}</div>
         {execution.reviews?.map(review => <div className="panel-note" key={review.id}><span className="event-label">HUMAN REVIEW · {review.checkId}</span><p>{review.status}: {review.note}</p><p>{new Date(review.createdAt).toLocaleString()}</p></div>)}
       </section>
       <section id="panel-state" role="tabpanel" aria-labelledby="tab-state" className={`inspect-panel state-panel ${tab === 'state' ? 'active' : ''}`}>

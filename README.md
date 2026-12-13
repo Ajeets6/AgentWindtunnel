@@ -49,6 +49,8 @@ See the [full guide](docs/README.md) for API routes, provider configuration, the
 
 ## Test a custom agent
 
+Use **Scenarios → Assertions** to specify required tools, forbidden actions, call order, limits, refund counts and final reply text. Save a copy and run it. The decision graph opens at the first failure and links each check to its evidence. See [behavioral assertions](docs/decision-review.md#set-behavioral-assertions) for examples.
+
 The [decision review guide](docs/decision-review.md) covers local setup, custom profiles, trace inspection and measured comparisons. The default agent is Qwen3 4B Instruct. Horizon Guard Small handles routing and DeBERTa Small checks refund claims through the local System One sidecar.
 
 With the models installed, run `npm run start:decisions` alongside Ollama, then `npm run dev` in another terminal. Use `npm run benchmark:decisions` for the classifier examples or `npm run evaluate:agents` for full local tool runs. Laya remains optional for comparison.

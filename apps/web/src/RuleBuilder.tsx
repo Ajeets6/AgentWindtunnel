@@ -1,7 +1,7 @@
 import { assertionTools, type Behavior } from '../../../packages/contracts/scenario.ts';
 
 const options = {
-  require: 'Must call', forbid: 'Must never propose', before: 'Call before', limit: 'Limit calls to',
+  require: 'Must call', forbid: 'Must never propose', before: 'Prerequisite', limit: 'Limit calls to',
   refunds: 'Exact refund count', include: 'Reply must include', exclude: 'Reply must avoid',
 };
 
