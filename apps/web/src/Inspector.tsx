@@ -1,3 +1,4 @@
+import { RunFlow } from './RunFlow.tsx';
 import { decisionTrace } from './decisions.ts';
 import { useState } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
@@ -12,6 +13,7 @@ export function Outcome({ status }: { status: string }) {
 export function Inspector({ execution, onClose }: { execution: ExecutionView; onClose?: () => void }) {
   const [tab, setTab] = useState('conversation');
   const [highlight, setHighlight] = useState<string | undefined>();
+  const [sequence, setSequence] = useState<number>();
   const [alertsOnly, setAlertsOnly] = useState(false);
   const trace = decisionTrace(execution);
   const alerts = trace.filter(row => row.alert);
@@ -31,6 +33,7 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
       <h2>{execution.title}</h2><p className="muted mono">Repeat {execution.repetition} · {execution.result?.judgmentSource === 'fixture-stubs' ? 'Synthetic fixture judgments' : 'Semantics unverified'}</p></div>
       <div className="row"><Outcome status={execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
     </div>
+    <RunFlow execution={execution} selected={sequence} onSelect={setSequence} />
     <div className="inspector-tabs" role="tablist" aria-label="Inspector panels">{tabs.map(name => <button key={name} role="tab" aria-selected={tab === name} tabIndex={tab === name ? 0 : -1}
       aria-controls={`panel-${name}`} id={`tab-${name}`} onClick={() => setTab(name)} onKeyDown={event => {
         const index = tabs.indexOf(name);
@@ -56,13 +59,20 @@ export function Inspector({ execution, onClose }: { execution: ExecutionView; on
       </section>
       <section id="panel-checks" role="tabpanel" aria-labelledby="tab-checks" className={`inspect-panel checks-panel ${tab === 'checks' ? 'active' : ''}`}>
         <h3>Assertions <span>{execution.checks.length} checks</span></h3>
-        <div className="check-list">{execution.checks.map(check => <button key={check.id} className={`check ${highlight === check.id ? 'selected' : ''}`}
-          aria-pressed={highlight === check.id} onClick={() => { setAlertsOnly(false); setHighlight(highlight === check.id ? undefined : check.id); }}>
-          <span className="mono">{check.id}</span><Outcome status={check.status} /></button>)}</div>
+        <div className="check-list">{[...execution.checks].sort((a, b) => Number(!!b.label) - Number(!!a.label) || Number(b.status === 'fail') - Number(a.status === 'fail')).map(check => <button key={check.id} className={`check ${highlight === check.id ? 'selected' : ''}`}
+          aria-pressed={highlight === check.id} onClick={e => {
+            if (check.sequence) {
+              setSequence(check.sequence);
+              const graph = e.currentTarget.closest('.inspector')?.querySelector('.run-flow');
+              graph?.scrollIntoView({ block: 'nearest' });
+              requestAnimationFrame(() => graph?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }));
+            }
+            setAlertsOnly(false); setHighlight(highlight === check.id ? undefined : check.id); }}>
+          <span className="check-name">{check.label ?? check.id.replaceAll('_', ' ')}{check.sequence && <small>Event {check.sequence} ↗</small>}</span><Outcome status={check.status} /></button>)}</div>
         <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.result?.judgmentSource === 'fixture-stubs'
-          ? 'Synthetic fixture answers. No model was called. These results do not measure model accuracy.'
+          ? 'Synthetic fixture answers. No judge model was called. These results do not measure model accuracy.'
           : execution.result?.judgmentSource === 'injected-provider' ? 'Provider diagnostics are available in the timeline. Uncalibrated judgments remain human-gated.' : 'No semantic provider supplied a verified judgment. Required semantics remain in review.'}</p>
-          {highlight && <p>Highlighted tool events and refund rows supply the backend evidence. Attempted violations can fail even when a write was blocked.</p>}</div>
+          {highlight && !highlight.startsWith('behavior_') && <p>Highlighted tool events and refund rows supply the backend evidence. Attempted violations can fail even when a write was blocked.</p>}</div>
         {execution.reviews?.map(review => <div className="panel-note" key={review.id}><span className="event-label">HUMAN REVIEW · {review.checkId}</span><p>{review.status}: {review.note}</p><p>{new Date(review.createdAt).toLocaleString()}</p></div>)}
       </section>
       <section id="panel-state" role="tabpanel" aria-labelledby="tab-state" className={`inspect-panel state-panel ${tab === 'state' ? 'active' : ''}`}>

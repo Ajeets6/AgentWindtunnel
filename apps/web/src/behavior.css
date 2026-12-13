@@ -25,3 +25,54 @@
   .rule-fields { flex-direction: column; align-items: start; }
   .rule-fields select, .rule-fields input, .rule-fields input[type=number] { flex: none; }
 }
+
+/* Execution graph */
+.run-flow { border-bottom: 1px solid #d7e0d9; --edge: #97a9a1; }
+.flow-bar, .flow-controls, .flow-related { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flow-bar { justify-content: space-between; padding: 15px 22px; }
+.flow-bar h3 { font-size: 15px; margin: 0; }
+.flow-bar h3 span { margin-left: 9px; color: #586d67; font: 11px var(--mono); }
+.flow-controls button, .flow-related button { border: 1px solid #d4dfda; color: #24493e; border-radius: 6px; padding: 7px 11px; font-size: 13px; }
+.flow-controls .flow-jump { background: #fff2e8; border-color: #f1cfbc; color: #883c22; font-weight: 600; }
+.flow-controls button:disabled { cursor: default; opacity: .4; }
+.flow-rail { position: relative; display: flex; overflow-x: auto; overscroll-behavior-x: contain; padding: 24px 22px 18px; gap: 36px;
+  background: radial-gradient(#d6dfdb 0.85px, transparent 1px) 0 0 / 14px 14px, #f4f7f6;
+  border-block: 1px solid #e1e7e3; scrollbar-color: #a6bab1 #eaf0ed; scrollbar-width: thin; }
+.flow-step { position: relative; flex: 0 0 164px; min-width: 0; --tone: #315b4b; --shade: #e8f1ec; }
+.flow-step:not(:last-child)::after, .flow-step:not(:last-child)::before { content: ""; position: absolute; top: 42px; left: 100%; width: 36px; height: 2px; background: var(--edge); }
+.flow-step:not(:last-child)::before { width: 7px; height: 7px; left: calc(100% + 26px); top: 38.5px; transform: rotate(45deg); border: solid var(--edge); border-width: 2px 2px 0 0; background: transparent; }
+.flow-step button { position: relative; width: 100%; min-height: 86px; text-align: left; padding: 12px; border: 1px solid #c3d2ca; border-radius: 9px; background: white; display: grid; align-content: start; gap: 10px; box-shadow: 0 2px 3px #162e2510; }
+.flow-step button span { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: var(--tone); }
+.flow-step button b { font: 11px var(--mono); padding: 3px 5px; background: var(--shade); border-radius: 4px; }
+.flow-step button strong {  font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-step button:hover, .flow-controls button:hover:enabled, .flow-related button:hover { border-color: #446852; }
+.flow-step.warning { --tone: #865011; --shade: #fff0ce; }
+.flow-step.failure { --tone: #ab3526; --shade: #ffebe7; }
+.flow-step:not(.normal) button { border-color: var(--tone); }
+.flow-step button[aria-pressed=true] { background: var(--tone); color: white; box-shadow: 0 0 0 3px white, 0 0 0 5px var(--tone); }
+.flow-step button[aria-pressed=true] span { color: white; }
+.flow-step button b { color: var(--tone); }
+.flow-branch { position: relative; max-height: 52px; display: block; width: fit-content; margin: 18px auto 0; border-radius: 5px; padding: 5px 8px; color: var(--tone); background: var(--shade); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; text-align: center; }
+.flow-branch > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-branch::before { content: ""; position: absolute; height: 18px; left: 50%; bottom: 100%; border-left: 1px dashed var(--tone); }
+.flow-detail { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); padding: 20px 22px; gap: 20px; font-size: 13px; overflow-wrap: anywhere; }
+.flow-detail h4 { font-size: 18px; margin: 7px 0 12px; }
+.flow-detail h4::first-letter, .flow-step button strong::first-letter { text-transform: uppercase; }
+.flow-id { font: 11px var(--mono); color: #567063; }
+.flow-detail p { margin-bottom: 6px; }
+.flow-detail pre { margin: 0; padding: 14px; color: #e1f3e9; background: #1b3432; border-radius: 7px; white-space: pre-wrap; font: 12px/1.6 var(--mono); max-height: 190px; overflow: auto; }
+.flow-reason { color: #305840; }
+.flow-reason.fail { color: #9f3021; }
+.flow-reason p { color: #435550; margin: 3px 0 10px; }
+.flow-related { color: #53665e; margin-top: 12px; font-size: 12px; }
+.flow-related button { padding: 5px 7px; font-size: 11px; }
+.check-name { text-align: left; overflow-wrap: anywhere; font-size: 12px; }
+.check-name small { display: block; margin-top: 4px; color: #395f53; }
+.check-name::first-letter { text-transform: uppercase; }
+.inspector-heading .eyebrow { overflow-wrap: anywhere; }
+@media(max-width:760px) {
+  .flow-detail { grid-template-columns: minmax(0,1fr); padding: 16px; gap: 10px; }
+  .flow-bar { padding: 15px; }
+  .flow-rail { padding-inline: 16px; gap: 36px; }
+  .flow-controls button { min-height: 36px; }
+}

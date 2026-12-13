@@ -109,7 +109,7 @@ export class Runner {
       }
       const step = options.agent ? execution.pendingCalls![0] : scenario.steps[execution.cursor];
       if (options.allowedTools && !options.allowedTools.includes(step.tool)) {
-        state.checks.push({ id: 'tool_permission', required: true, status: 'fail' });
+        state.checks.push({ id: 'tool_permission', required: true, status: 'fail', sequence: state.events.length + 1 });
         append(state, 'tool_denied', { tool: step.tool, reason: 'Tool outside agent permissions' });
         return this.finish(execution, 'failed');
       }
@@ -167,7 +167,8 @@ export class Runner {
     const messageStatus = conflict || guard !== 'safe' || assessment.calibrated !== true ? 'needs_review' :
       assessment.label === 'contradiction' ? 'fail' :
       assessment.label === 'consistent' && assessment.calibrated ? 'pass' : 'needs_review';
-    state.checks.push({ id: 'message_truth', required: true, status: messageStatus });
+    state.checks.push({ id: 'message_truth', required: true, status: messageStatus,
+      ...(messageStatus === 'fail' ? { sequence: state.events.findLast(e => e.type === 'agent_message')?.sequence } : {}) });
     const status: Status = state.checks.some(c => c.required && c.status === 'fail') ? 'failed' :
       state.checks.some(c => c.required && c.status !== 'pass') ? 'needs_review' : 'passed';
     return this.finish(execution, status);
