@@ -22,7 +22,7 @@ export async function openBrowserWorkspace(options: { catalog?: Scenario[]; widt
     return { api, address, page, context, directory,
       async signIn() {
         await page.goto(`${address}/#bootstrap=${api!.bootstrapToken}`);
-        await page.getByRole('heading', { name: 'Refund workbench', exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Agent workbench', exact: true }).waitFor();
       },
       async close() {
         await browser!.close();

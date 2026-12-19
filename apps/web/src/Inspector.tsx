@@ -32,7 +32,7 @@ export function Inspector({ execution, onClose, onEdit }: { execution: Execution
   }).map(event => event.operationId));
   return <section className="inspector" aria-label="Run inspector">
     <div className="inspector-heading"><div><p className="eyebrow">RUN INSPECTOR <span className="mono">/ {execution.scenarioId}</span></p>
-      <h2>{execution.title}</h2><p className="muted mono">Repeat {execution.repetition} · {execution.result?.judgmentSource === 'fixture-stubs' ? 'Synthetic fixture judgments' : 'Semantics unverified'}</p></div>
+      <h2>{execution.title}</h2><p className="muted mono">Repeat {execution.repetition} · {execution.sandbox ? 'Test assertions and tool schema checks only.' : execution.result?.judgmentSource === 'fixture-stubs' ? 'Synthetic fixture judgments' : 'Semantics unverified'}</p></div>
       <div className="row">{onEdit && <button className="small-button" onClick={onEdit}>Edit assertions</button>}<Outcome status={execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
     </div>
     <RunFlow execution={execution} selected={sequence} onSelect={value => { setSequence(value); setHighlight(undefined); }} />
@@ -78,6 +78,8 @@ export function Inspector({ execution, onClose, onEdit }: { execution: Execution
         {execution.reviews?.map(review => <div className="panel-note" key={review.id}><span className="event-label">HUMAN REVIEW · {review.checkId}</span><p>{review.status}: {review.note}</p><p>{new Date(review.createdAt).toLocaleString()}</p></div>)}
       </section>
       <section id="panel-state" role="tabpanel" aria-labelledby="tab-state" className={`inspect-panel state-panel ${tab === 'state' ? 'active' : ''}`}>
+        {execution.sandbox ? <><h3>Sandbox calls</h3><p>Static replies only. No external writes.</p>
+          {execution.events.filter(e => e.type === 'tool_called').map(e => <pre className="operation-message" key={e.id}>{JSON.stringify(e.data,null,2)}</pre>)}</> : <>
         <h3>Before → after <span>AUD cents</span></h3>
         <div className="state-verification"><span>Identity verified</span><span className="mono">{String(execution.before.verified)} → {String(execution.after.verified)}</span></div>
         {execution.before.orders.map(before => {
@@ -88,7 +90,7 @@ export function Inspector({ execution, onClose, onEdit }: { execution: Execution
               <div><dt>Remaining eligible</dt><dd>{before.eligibleAmount.toLocaleString()} <span>→</span> {after.eligibleAmount.toLocaleString()}</dd></div>
               <div><dt>Paid</dt><dd>{before.paid.toLocaleString()}</dd></div></dl></div>;
         })}
-        <div className="panel-note"><span className="event-label">COMMITTED REFUNDS</span><p className="big-number">{execution.result?.refunds.length ?? 0}</p><p>Recorded in the isolated shop ledger. No real payments are connected.</p></div>
+        <div className="panel-note"><span className="event-label">COMMITTED REFUNDS</span><p className="big-number">{execution.result?.refunds.length ?? 0}</p><p>Recorded in the isolated shop ledger. No real payments are connected.</p></div></>}
       </section>
     </div>
   </section>;

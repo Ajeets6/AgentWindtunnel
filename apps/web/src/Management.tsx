@@ -4,32 +4,13 @@ import { request } from './api.ts';
 import type { ProviderConfig } from '../../../packages/contracts/providers.ts';
 import type { Scenario } from '../../../packages/contracts/scenario.ts';
 import type { SuiteDetail } from '../../../packages/contracts/api.ts';
-import { defaultSystemPrompt } from '../../../packages/contracts/agent.ts';
-
-export function AgentEditor({ providers, onSaved }: { providers: ProviderConfig[]; onSaved: () => Promise<void> }) {
-  const [definition, setDefinition] = useState(JSON.stringify({ id: 'my-agent', name: 'My refund agent',
-    providerId: providers.find(p => p.roles.includes('agent'))?.id ?? 'ollama-qwen3', systemPrompt: defaultSystemPrompt,
-    tools: ['lookup_order', 'get_refund_policy', 'request_verification', 'verify_customer', 'get_refund_status', 'create_refund', 'wait'],
-    temperature: 0.2, reasoningEffort: 'none', maxTurns: 16, maxOutputTokens: 1024, enabled: true }, null, 2));
-  const [notice, setNotice] = useState('');
-  return <details className="scenario-editor"><summary>Create or update an agent profile</summary>
-    <form className="management-form" onSubmit={async event => {
-      event.preventDefault();
-      try { await request('/api/agents', { method: 'POST', body: JSON.stringify(JSON.parse(definition)) }); await onSaved(); setNotice('Agent saved. New runs snapshot this definition.'); }
-      catch (error) { setNotice(String(error)); }
-    }}><p>Set the provider, system prompt, allowed tools, temperature, turn limit and output budget. Use an existing profile ID to update future runs. Responses providers use their model’s default sampling settings.</p>
-      <label>Agent definition (JSON)<textarea rows={18} value={definition} onChange={e => setDefinition(e.target.value)} /></label>
-      <button className="primary-button" type="submit">Save agent profile</button><p role="status">{notice}</p>
-    </form></details>;
-}
-
 export function ProviderSettings({ providers, onSaved }: { providers: ProviderConfig[]; onSaved: () => Promise<void> }) {
   const [protocol, setProtocol] = useState<ProviderConfig['protocol']>('ollama');
   const [name, setName] = useState('Local Ollama');
   const [id, setId] = useState('local-ollama');
   const [baseUrl, setBaseUrl] = useState('http://127.0.0.1:11434');
-  const [model, setModel] = useState('qwen2.5-coder:7b');
-  const [revision, setRevision] = useState('qwen2.5-coder:7b');
+  const [model, setModel] = useState('qwen3:4b-instruct-2507-q4_K_M');
+  const [revision, setRevision] = useState('qwen3:4b-instruct-2507-q4_K_M');
   const [tokenizer, setTokenizer] = useState('unverified');
   const [context, setContext] = useState(4096);
   const [mode, setMode] = useState<ProviderConfig['networkMode']>('local');
@@ -45,7 +26,7 @@ export function ProviderSettings({ providers, onSaved }: { providers: ProviderCo
     try {
       await request('/api/providers', { method: 'POST', body: JSON.stringify({ id, name, protocol, baseUrl, model, modelRevision: revision,
         tokenizerRevision: tokenizer, contextLimit: context, roles, networkMode: mode, cloudConsent: consent,
-        ...(protocol === 'systemone' ? { engine: mode === 'hybrid' ? 'jev' : 'laya' } : {}),
+        ...(protocol === 'systemone' ? { engine: mode === 'hybrid' ? 'jev' : 'encoders' } : {}),
         ...(secretRef ? { secretRef } : {}),
         ...(mode === 'hybrid' ? { prices: { input: Math.round(Number(inputPrice) * 1000000), output: Math.round(Number(outputPrice) * 1000000) } } : {}),
       }) });
@@ -64,8 +45,8 @@ export function ProviderSettings({ providers, onSaved }: { providers: ProviderCo
     <div className="provider-list">{providers.map(provider => <article className="provider-row" key={provider.id}><div><strong>{provider.name}</strong><p className="mono">{provider.model} · {provider.protocol} · {provider.networkMode}</p><p>{provider.roles.join(', ')} · {provider.enabled ? 'Enabled' : 'Disabled'}</p></div><button className="small-button" disabled={busy} onClick={() => void probe(provider)}>Probe availability</button><button className="small-button" onClick={async () => { try { await request('/api/providers', { method: 'POST', body: JSON.stringify({ ...provider, enabled: !provider.enabled }) }); await onSaved(); } catch (e) { setMessage(String(e)); } }}>{provider.enabled ? 'Disable' : 'Enable'}</button></article>)}</div>
     <form onSubmit={event => { event.preventDefault(); void save(); }} className="management-form">
       <div className="management-grid"><label>Provider ID<input required value={id} onChange={e => setId(e.target.value)} /></label><label>Display name<input required value={name} onChange={e => setName(e.target.value)} /></label>
-        <label>Protocol<select value={protocol} onChange={e => setProtocol(e.target.value as ProviderConfig['protocol'])}><option value="ollama">Local Ollama</option><option value="systemone">System One (Laya / Jev)</option><option value="chat-completions">Chat Completions</option><option value="openai-responses">OpenAI Responses</option></select></label>
-        <label>Endpoint origin<input required value={baseUrl} onChange={e => setBaseUrl(e.target.value)} /></label><label>Model ID<input required value={model} onChange={e => setModel(e.target.value)} /></label><label>Model revision / local digest<input required value={revision} onChange={e => setRevision(e.target.value)} /></label>
+        <label>Protocol<select value={protocol} onChange={e => setProtocol(e.target.value as ProviderConfig['protocol'])}><option value="ollama">Local Ollama</option><option value="systemone">System One (Encoders / Jev)</option><option value="chat-completions">Chat Completions</option><option value="openai-responses">OpenAI Responses</option></select></label>
+        <label>Endpoint origin<input required value={baseUrl} onChange={e => setBaseUrl(e.target.value)} /></label><label>Model ID<input required value={model} onChange={e => { if (revision === model) setRevision(e.target.value); setModel(e.target.value); }} /></label><label>Model revision / local digest<input required value={revision} onChange={e => setRevision(e.target.value)} /></label>
         <label>Tokenizer revision<input required value={tokenizer} onChange={e => setTokenizer(e.target.value)} /></label><label>Context limit<input required type="number" min="128" max="131072" value={context} onChange={e => setContext(Number(e.target.value))} /></label>
         <label>Network mode<select value={mode} onChange={e => setMode(e.target.value as ProviderConfig['networkMode'])}><option value="local">Local only</option><option value="lan">Local + LAN</option><option value="hybrid">Explicit hosted / hybrid</option></select></label><label>Server secret reference<input placeholder="AW_JEV_KEY (never paste the key)" value={secretRef} onChange={e => setSecretRef(e.target.value)} /></label>
       </div><fieldset><legend>Allowed roles</legend>{(['agent', 'judge', 'injection-guard'] as const).map(role => <label className="checkbox-label" key={role}><input type="checkbox" checked={roles.includes(role)} onChange={e => setRoles(e.target.checked ? [...roles, role] : roles.filter(r => r !== role))} />{role}</label>)}</fieldset>

@@ -38,7 +38,7 @@ test('browser launches a duplicate case, inspects real state, downloads exports 
   await mkdir(resolve('data/qa'), { recursive: true });
   await page.screenshot({ path: resolve('data/qa/workbench-desktop.png'), fullPage: true });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Refund workbench', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agent workbench', exact: true })).toBeVisible();
   await expect(page.locator('.results-table tbody tr')).toHaveCount(2);
   assert.deepEqual(errors, []);
 });

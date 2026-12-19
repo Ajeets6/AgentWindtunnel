@@ -1,0 +1,9 @@
+.studio { max-width: 920px; grid-template-columns: minmax(0,1fr); padding: 20px; border: 1px solid #dce3d5; border-radius: 8px; background: #fafcf8; }
+.studio .row { flex-wrap: wrap; gap: 12px; }
+.studio :is(input,select,textarea) { max-width: 100%; min-width: 0; background-color: white; font-size: 13px; }
+.studio :is(p,summary) { font-size: 13px; color: #465b40; line-height: 1.6; margin: 0; }
+.studio summary { cursor: pointer; }
+.studio fieldset { margin: 12px 0; min-width: 0; }
+.studio button { justify-self: start; }
+.studio [role=alert] { color: #993627; }
+@media (max-width: 600px) { .studio { padding: 12px; } }

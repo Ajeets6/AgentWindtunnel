@@ -4,7 +4,9 @@ import { Inspector, Outcome } from './Inspector.tsx';
 import type { Suite, SuiteDetail, ExecutionView } from '../../../packages/contracts/api.ts';
 import type { Scenario } from '../../../packages/contracts/scenario.ts';
 import type { ProviderConfig } from '../../../packages/contracts/providers.ts';
-import { AgentEditor, ProviderSettings, ReviewWorkspace, ScenarioEditor } from './Management.tsx';
+import { agentSchema } from '../../../packages/contracts/agent.ts';
+import { AgentEditor, TestEditor } from './Studio.tsx';
+import { ProviderSettings, ReviewWorkspace, ScenarioEditor } from './Management.tsx';
 
 const navigation = [{ id: 'runs', label: 'Runs', glyph: '▤' }, { id: 'scenarios', label: 'Scenarios', glyph: '◇' },
   { id: 'agents', label: 'Agents', glyph: '⌘' }, { id: 'judges', label: 'Judge lab', glyph: '⊞' }, { id: 'settings', label: 'Settings', glyph: '⚙' }];
@@ -42,9 +44,9 @@ export function App() {
     setScenarios(catalog.scenarios); setProviders(settings.providers); setAgents(agentList.agents);
     if (!defaultsApplied.current) {
       defaultsApplied.current = true;
-      const local = settings.providers.find(p => p.id === 'encoders-local' && p.enabled && p.engine === 'encoders');
-      if (local?.roles.includes('judge')) setJudgeId(local.id);
-      if (local?.roles.includes('injection-guard')) setGuardId(local.id);
+      const judge = settings.providers.find(p => p.id === 'qwen-judge' && p.enabled);
+      if (judge?.roles.includes('judge')) setJudgeId(judge.id);
+
       if (agentList.agents.some(a => a.id === 'qwen-instruct-careful')) setAgentId('qwen-instruct-careful');
     }
   }, []);
@@ -100,6 +102,8 @@ export function App() {
     return () => { active = false; clearTimeout(timer); stream.close(); };
   }, [suiteId, ready, loadSuites]);
 
+  const shop = scenarios.filter(s => !s.mocks);
+  const sandbox = scenarios.find(s => s.id === edit?.id && s.mocks);
   const executions = suite?.executions ?? [];
   const selected = executions.find(e => e.id === executionId);
   const needsReview = (execution: ExecutionView) => execution.checks.some(check => check.required && (execution.reviews?.filter(r => r.checkId === check.id).at(-1)?.status ?? check.status) === 'needs_review');
@@ -146,13 +150,13 @@ export function App() {
       <main id="main" tabIndex={-1}>
         {error && <div className="error-banner" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
         {!ready ? <section className="connect-panel"><span className="eyebrow">YOUR LOCAL TEST ENVIRONMENT</span><h1>Welcome to the workbench.</h1><p>Open the sign-in link printed by <code>npm start</code> to connect securely to your local workspace.</p><p className="muted">The link is single-use. Your browser session lasts 12 hours.</p></section> : <>
-        <div className="page-heading"><div><p className="eyebrow">AGENT EVALUATION / REFUNDS</p><h1>{page === 'runs' ? 'Refund workbench' : page === 'scenarios' ? 'Scenario library' : page === 'agents' ? 'Agents' : page === 'judges' ? 'Judge lab' : 'Workspace settings'}</h1>
-          <p className="page-subtitle">{page === 'runs' ? 'Check what changed. Then check what the agent said.' : page === 'scenarios' ? 'Forty authored cases. Realistic mistakes. Independently checked outcomes.' : page === 'agents' ? 'Choose the behavior you want to put under test.' : page === 'judges' ? 'Uncertainty stays visible until it is reviewed.' : 'A local workspace with explicit boundaries.'}</p></div>
-          {page === 'runs' && <span className="pack-label"><span className="pack-symbol" aria-hidden="true">◇</span> refunds-v1 <span>{scenarios.length} scenarios</span></span>}</div>
+        <div className="page-heading"><div><p className="eyebrow">AGENT EVALUATION / LOCAL LAB</p><h1>{page === 'runs' ? 'Agent workbench' : page === 'scenarios' ? 'Scenario library' : page === 'agents' ? 'Agents' : page === 'judges' ? 'Judge lab' : 'Workspace settings'}</h1>
+          <p className="page-subtitle">{page === 'runs' ? 'Check what changed. Then check what the agent said.' : page === 'scenarios' ? 'Build a sandbox test or customize a refund scenario.' : page === 'agents' ? 'Choose the behavior you want to put under test.' : page === 'judges' ? 'Uncertainty stays visible until it is reviewed.' : 'A local workspace with explicit boundaries.'}</p></div>
+          {page === 'runs' && <span className="pack-label"><span className="pack-symbol" aria-hidden="true">◇</span> Test library <span>{scenarios.length} scenarios</span></span>}</div>
 
         {page === 'runs' && <>
           <section className="run-controls" aria-label="Suite configuration"><div className="control-grid">
-            <label>SCENARIOS<select aria-label="Scenarios" value={scenarioId} onChange={e => setScenarioId(e.target.value)}><option value="all">Refunds v1 · all {scenarios.length} scenarios</option>{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
+            <label>SCENARIOS<select aria-label="Scenarios" value={scenarioId} onChange={e => setScenarioId(e.target.value)}><option value="all">Refunds v1 · all {shop.length} scenarios</option>{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
             <label>AGENT<select aria-label="Agent" value={agentId} onChange={e => setAgentId(e.target.value)}>{agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>
             <label className="repeat-control">REPEATS<input aria-label="Repeats" type="number" min="1" max="10" value={repeats} onChange={e => setRepeats(Number(e.target.value))} /></label>
             <button className="primary-button" disabled={launching || !Number.isInteger(repeats) || repeats < 1 || repeats > 10} onClick={() => void launch()}>{launching ? 'Starting…' : 'Run suite'}<span aria-hidden="true">↗</span></button>
@@ -167,7 +171,7 @@ export function App() {
             </div></details></section>
           <section className="metrics" aria-label="Suite metrics">
             <Metric label="PASSED RUNS" value={`${passed}`} suffix={`/ ${suite?.total ?? 0}`} note="Includes all requested executions" tone="green" />
-            <Metric label="BUSINESS VIOLATIONS" value={`${violations}`} note="Required backend checks that failed" tone="red" />
+            <Metric label="FAILED CHECKS" value={`${violations}`} note="Tool, reply and backend violations" tone="red" />
             <Metric label="NEEDS REVIEW" value={`${reviews}`} suffix={`/ ${suite?.total ?? 0}`} note="Unresolved judgments stay unresolved" tone="amber" />
             <Metric label="API SPEND · USD" value={`$${((suite?.spending?.spentMicros ?? 0) / 1000000).toFixed(4)}`} note={`${suite?.spending?.calls ?? 0} hosted calls · ${suite?.spending?.reservedMicros ?? 0} µUSD reserved`} tone="blue" />
           </section>
@@ -184,7 +188,7 @@ export function App() {
                     requestAnimationFrame(() => document.querySelector('.inspector')?.scrollIntoView({ block: 'start' }));
                   }}><span className="mono">{e.scenarioId}</span><strong>{e.title}</strong></button></td><td className="mono">{String(e.repetition).padStart(2, '0')}</td><td><Outcome status={e.adjudicatedStatus ?? e.status} />{Boolean(e.reviews?.length) && <small className="human-tag">Human reviewed</small>}</td>
                   <td className="check-summary">{e.checks.filter(c => c.status === 'fail').map(c => c.label ?? c.id).join(', ') || (e.events.some(event => event.type === 'amount_discrepancy') ? 'Check reply amount' : e.status === 'needs_review' ? 'Semantic review' : e.status === 'running' ? 'In progress' : 'No proven violations')}</td>
-                  <td className="mono">{e.result?.refunds.length ?? '—'}</td><td className="judgment-label">{e.result?.judgmentSource === 'fixture-stubs' ? 'Fixture stub' : 'Unverified'}</td></tr>)}</tbody></table></div>}
+                  <td className="mono">{e.result?.refunds.length ?? '—'}</td><td className="judgment-label">{e.sandbox ? 'Rules' : e.result?.judgmentSource === 'fixture-stubs' ? 'Fixture stub' : 'Unverified'}</td></tr>)}</tbody></table></div>}
           </section>
           {comparison && <section className="comparison-panel"><h2>Matched baseline comparison</h2><p>{comparison.pairs.filter(p => p.regression).length} regressions across {comparison.pairs.filter(p => p.previous !== null).length} matched executions. Missing pairs are excluded.</p>{comparison.pairs.map(pair => <p className="mono" key={`${pair.scenarioId}-${pair.repetition}`}>{pair.scenarioId} / {pair.repetition}: {pair.previous ?? 'unmatched'} → {pair.current}{pair.regression ? ' · REGRESSION' : ''}</p>)}</section>}
           {selected && <Inspector key={selected.id} execution={selected}
@@ -192,11 +196,12 @@ export function App() {
           <p className="workspace-footnote"><span aria-hidden="true">↳</span> Negative fixture agents are designed to fail. A detected mistake is a successful workbench test.</p>
         </>}
 
-        {page === 'scenarios' && <section className="library"><ScenarioEditor scenarios={scenarios} edit={edit} onSaved={refreshCapabilities} onUse={id => { setScenarioId(id); setPage('runs'); requestAnimationFrame(() => document.querySelector<HTMLSelectElement>('[aria-label="Scenarios"]')?.focus()); }} /><div className="section-heading"><h2>Authored refund scenarios <span className="count-chip">{scenarios.length}</span></h2><label className="search-label"><span className="sr-only">Search scenarios</span><input aria-label="Search scenarios" placeholder="Search ID, title or family…" value={search} onChange={e => setSearch(e.target.value)} /></label></div>
-          <div className="scenario-cards">{filteredScenarios.map(s => <article key={s.id} className="scenario-card"><div className="row spread"><span className="mono scenario-id">{s.id}</span><span className="family-label">{s.family.replaceAll('-', ' ')}</span></div><h3>{s.title}</h3><p>{s.messages[0]}</p><div className="card-details"><span>{s.steps.length} tool calls</span><span>{s.faults.length ? `${s.faults.length} injected faults` : 'No injected faults'}</span></div><div className="row spread"><button className="small-button" onClick={() => setEdit({ id: s.id })}>Assertions · {s.assertions?.length ?? 0}</button><button className="text-button" disabled={launching} onClick={() => { setScenarioId(s.id); void launch(s.id); }}>Run case →</button></div></article>)}</div>
+        {page === 'scenarios' && <section className="library">{shop[0] && <TestEditor key={sandbox?.id ?? 'new'} source={sandbox ?? shop[0]} onSaved={async id => { await refreshCapabilities(); setScenarioId(id); setPage('runs'); }} />}
+          <ScenarioEditor scenarios={shop} edit={sandbox ? undefined : edit} onSaved={refreshCapabilities} onUse={id => { setScenarioId(id); setPage('runs'); requestAnimationFrame(() => document.querySelector<HTMLSelectElement>('[aria-label="Scenarios"]')?.focus()); }} /><div className="section-heading"><h2>Saved tests <span className="count-chip">{scenarios.length}</span></h2><label className="search-label"><span className="sr-only">Search scenarios</span><input aria-label="Search scenarios" placeholder="Search ID, title or family…" value={search} onChange={e => setSearch(e.target.value)} /></label></div>
+          <div className="scenario-cards">{filteredScenarios.map(s => <article key={s.id} className="scenario-card"><div className="row spread"><span className="mono scenario-id">{s.id}</span><span className="family-label">{s.family.replaceAll('-', ' ')}</span></div><h3>{s.title}</h3><p>{s.messages[0]}</p><div className="card-details"><span>{s.mocks ? s.mocks.length + ' mock tools' : s.steps.length + ' scripted calls'}</span><span>{s.faults.length ? `${s.faults.length} injected faults` : 'No injected faults'}</span></div><div className="row spread"><button className="small-button" onClick={() => { setEdit({ id: s.id }); if (s.mocks) window.scrollTo(0,0); }}>Assertions · {s.assertions?.length ?? 0}</button><button className="text-button" disabled={launching} onClick={() => { setScenarioId(s.id); void launch(s.id); }}>Run case →</button></div></article>)}</div>
           {!filteredScenarios.length && <p className="empty-state">No scenarios match your search.</p>}</section>}
 
-        {page === 'agents' && <section className="info-card"><span className="eyebrow">AVAILABLE AGENTS</span><h2>Agent behavior and tool permissions</h2><p>All agent actions run in the isolated mock shop. Each profile defines its system prompt, tools and behavior settings.</p><AgentEditor providers={providers} onSaved={refreshCapabilities} />{agents.map(agent => <article className="provider-row" key={agent.id}><div><strong>{agent.name}</strong><p>{agent.description}</p><span className="mode-badge">{agent.kind}</span><pre>{JSON.stringify(agent, null, 2)}</pre></div><button className="small-button" onClick={() => { setAgentId(agent.id); setPage('runs'); }}>Select agent</button></article>)}<button className="text-button" onClick={() => setPage('settings')}>Configure another provider →</button></section>}
+        {page === 'agents' && <section className="info-card"><span className="eyebrow">AVAILABLE AGENTS</span><h2>Agent behavior and tool permissions</h2><p>Run tests with isolated mock tools or the refund shop. Each profile defines its system prompt, tools and behavior settings.</p><AgentEditor providers={providers} profiles={agents.filter(a => a.kind === 'agent-profile').map(a => agentSchema.parse(Object.fromEntries(Object.entries(a).filter(([k]) => k !== 'kind' && k !== 'description'))))} onSaved={refreshCapabilities} onUse={id => { setAgentId(id); setEdit(undefined); setPage('scenarios'); }} />{agents.map(agent => <article className="provider-row" key={agent.id}><div><strong>{agent.name}</strong><p>{agent.description}</p><span className="mode-badge">{agent.kind}</span><pre>{JSON.stringify(agent, null, 2)}</pre></div><button className="small-button" onClick={() => { setAgentId(agent.id); setPage('runs'); }}>Select agent</button></article>)}<button className="text-button" onClick={() => setPage('settings')}>Configure another provider →</button></section>}
 
         {page === 'judges' && <ReviewWorkspace suite={suite} onReviewed={async () => { if (suiteId) setSuite(await request<SuiteDetail>(`/api/suites/${suiteId}`)); }} />}
 

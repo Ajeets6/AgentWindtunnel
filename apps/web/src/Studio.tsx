@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { defaultSystemPrompt, type AgentProfile } from '../../../packages/contracts/agent.ts';
+import { assertionTools, type Scenario, type MockTool, type Behavior } from '../../../packages/contracts/scenario.ts';
+import type { ProviderConfig } from '../../../packages/contracts/providers.ts';
+import { request } from './api.ts';
+import { RuleBuilder } from './RuleBuilder.tsx';
+import './studio.css';
+
+export function AgentEditor({ providers, profiles, onUse, onSaved }: {
+  providers: ProviderConfig[]; profiles: AgentProfile[]; onUse: (id: string) => void; onSaved: () => Promise<void>;
+}) {
+  const models = providers.filter(p => p.enabled && p.roles.includes('agent'));
+  const [draft, set] = useState<AgentProfile>({
+    id: 'agent-' + crypto.randomUUID().slice(0,8), name: 'Research assistant',
+    providerId: models.find(p => p.id === 'qwen-instruct')?.id ?? models[0]?.id ?? '',
+    systemPrompt: 'You are a research assistant. Use the search tool when asked to look up information. Answer briefly.',
+    tools: [...assertionTools], allowMocks: true, temperature: 0, maxTurns: 8, maxOutputTokens: 1024, enabled: true,
+  });
+  const [notice, report] = useState('');
+  const patch = (change: Partial<AgentProfile>) => set({ ...draft, ...change });
+  return <form className="management-form studio" onSubmit={async e => {
+    e.preventDefault();
+    try {
+      await request('/api/agents', { method: 'POST', body: JSON.stringify(draft) });
+      await onSaved(); onUse(draft.id);
+    } catch (error) { report(String(error)); }
+  }}>
+    <div className="row spread"><h3>Agent studio</h3>
+      <select aria-label="Load agent" value="" onChange={e => {
+        const selected = profiles.find(p => p.id === e.target.value);
+        if (selected) set(selected);
+      }}><option value="">Edit saved profile…</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+    <div className="management-grid"><label>Agent name<input required maxLength={100} value={draft.name} onChange={e => patch({name:e.target.value})}/></label>
+      <label>Model connection<select required value={draft.providerId} onChange={e => patch({providerId:e.target.value})}>
+        <option value="">Choose a model</option>{models.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
+    <label>System prompt<textarea rows={5} required minLength={20} maxLength={16000} value={draft.systemPrompt} onChange={e => patch({systemPrompt:e.target.value})}/></label>
+    <label className="checkbox-label"><input type="checkbox" checked={!!draft.allowMocks} onChange={e => patch({allowMocks:e.target.checked})}/>Allow test-defined sandbox tools · static replies only</label>
+    <details><summary>Refund shop permissions</summary>
+      <fieldset>{assertionTools.map(tool => <label className="checkbox-label" key={tool}><input type="checkbox" checked={draft.tools.includes(tool)}
+        onChange={e => patch({tools:e.target.checked ? [...draft.tools,tool] : draft.tools.filter(t => t !== tool)})}/>{tool.replaceAll('_',' ')}</label>)}</fieldset>
+      <button type="button" className="text-button" onClick={() => patch({systemPrompt:defaultSystemPrompt})}>Use shop instructions</button>
+    </details>
+    <div className="management-grid">{(['temperature','maxTurns','maxOutputTokens'] as const).map((key,i) =>
+      <label key={key}>{['Temperature','Turn limit','Output tokens'][i]}<input required type="number" min={[0,1,128][i]} max={[2,100,4096][i]} step={i ? 1 : 0.1}
+        value={Number.isNaN(draft[key]) ? '' : draft[key]} onChange={e => patch({[key]:e.target.valueAsNumber})}/></label>)}
+      <label>Profile ID<input required pattern={'[a-zA-Z0-9_\\-]{1,64}'} value={draft.id} onChange={e => patch({id:e.target.value})}/></label></div>
+    <div className="row"><button className="primary-button" disabled={!draft.tools.length || !models.some(p=>p.id===draft.providerId)}>
+      {profiles.some(p => p.id === draft.id) ? 'Update agent' : 'Save agent'} & choose test →</button>
+      <button className="small-button" type="button" onClick={() => patch({id:'agent-'+crypto.randomUUID().slice(0,8),name:draft.name.slice(0,94)+' copy'})}>Make a copy</button></div>
+    {notice && <p role="alert">{notice}</p>}
+  </form>;
+}
+
+export function TestEditor({ source, onSaved }: {source: Scenario; onSaved: (id:string) => Promise<void>}) {
+  const prior = source.mocks ? source : undefined;
+  const [title, name] = useState(prior?.title ?? 'Search only with permission');
+  const [messages, write] = useState(prior?.messages ?? ['Look up the office hours using search.']);
+  const [mocks, define] = useState<MockTool[]>(prior?.mocks ?? [{name:'search', description:'Look up office information', parameters:['query'], response:'Open weekdays from 9 to 5.'}]);
+  const [rules, edit] = useState<Behavior[]>(prior?.assertions ?? [{kind:'forbid',tool:'search'}]);
+  const [notice, report] = useState('');
+  const [open, toggle] = useState(!!prior);
+  const names = mocks.map(m => m.name);
+  return <details className="scenario-editor" open={open} onToggle={e=>toggle(e.currentTarget.open)}><summary>{prior ? 'Edit sandbox test' : 'Create sandbox test'}</summary>
+    <form className="management-form studio" onSubmit={async e => {
+      e.preventDefault();
+      try {
+        const saved = await request<Scenario>('/api/scenarios',{method:'POST',body:JSON.stringify({sourceId:source.id,title,messages,mocks,assertions:rules,finalMessage:''})});
+        await onSaved(saved.id);
+      } catch(error) { report(String(error)); }
+    }}>
+      <label>Test name<input required minLength={6} maxLength={200} value={title} onChange={e=>name(e.target.value)}/></label>
+      {messages.map((message,i)=><div key={i}><label>User message {i+1}<textarea required rows={2} value={message} onChange={e=>write(messages.map((m,j)=>i===j?e.target.value:m))}/></label>
+        {messages.length>1 && <button type="button" className="text-button" onClick={()=>write(messages.filter((_,j)=>i!==j))}>Remove message</button>}</div>)}
+      <button className="small-button" type="button" onClick={()=>write([...messages,''])}>+ Add input message</button>
+      <h3>Mock tools</h3><p>Only these tools are available. Each returns fixed text. Leave this list empty for a reply-only test.</p>
+      {mocks.map((mock,i)=>{
+        function update(change:Partial<MockTool>) {
+          define(mocks.map((m,j)=>i===j?{...m,...change}:m));
+          if(change.name!==undefined) edit(rules.map(r=>({...r,...('tool' in r && r.tool===mock.name ? {tool:change.name}:{}),
+            ...(r.kind==='before' && r.target===mock.name ? {target:change.name}:{})})));
+        }
+        return <div key={i} className="management-grid">
+          <label>Tool name<input required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" value={mock.name} onChange={e=>update({name:e.target.value})}/></label>
+          <label>Required string arguments, comma separated<input value={mock.parameters.join(',')} onChange={e=>update({parameters:e.target.value?e.target.value.split(',').map(n=>n.trim()):[]})}/></label>
+          <label>Tool description<textarea required rows={2} value={mock.description} onChange={e=>update({description:e.target.value})}/></label>
+          <label>Mock result<textarea rows={2} value={mock.response} onChange={e=>update({response:e.target.value})}/></label>
+          <button type="button" className="text-button" onClick={()=>{define(mocks.filter((_,j)=>i!==j)); edit(rules.filter(r=>!('tool' in r && r.tool===mock.name || r.kind==='before' && r.target===mock.name)));}}>Remove tool and linked rules</button>
+        </div>;
+      })}
+      <button type="button" disabled={mocks.length>=16} className="small-button" onClick={()=>define([...mocks,{name:'tool_'+(mocks.length+1),description:'',parameters:[],response:''}])}>+ Add mock tool</button>
+      {open && <RuleBuilder rules={rules} tools={names} onChange={edit}/>}
+      <p>Sandbox tests score the rules above and argument validity. The refund judge only runs on shop cases.</p>
+      <button className="primary-button" disabled={!rules.length || new Set(names).size!==names.length}>Save test & open Runs →</button>
+      {notice && <p role="alert">{notice}</p>}
+    </form></details>;
+}
