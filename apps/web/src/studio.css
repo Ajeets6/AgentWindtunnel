@@ -7,3 +7,13 @@
 .studio button { justify-self: start; }
 .studio [role=alert] { color: #993627; }
 @media (max-width: 600px) { .studio { padding: 12px; } }
+.env-panel, .env-tool { padding: 16px; background: white; border: 1px solid #dce3d5; border-radius: 6px; }
+.env-panel, .env-ops { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.env-ops { grid-column: 1/-1; padding-top: 12px; border-top: 1px solid #dae5d1; }
+.env-line { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.env-line label { flex: 1 1 120px; }
+.env-line :is(input, select) { width: 100%; }
+.env-line .small-button { min-height: 38px; }
+.env-panel h3 { margin: 0; }
+.env-tool .env-line { background: #f5f8f2; border-left: 3px solid #71956b; padding: 12px; }
+@media (max-width: 520px) { .env-line label { flex-basis: 100%; } }

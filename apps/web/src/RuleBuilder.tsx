@@ -1,12 +1,13 @@
-import { assertionTools, type Behavior } from '../../../packages/contracts/scenario.ts';
+import { assertionTools, type Behavior, type StateField } from '../../../packages/contracts/scenario.ts';
 
 const options = {
-  argument: 'Argument equals', require: 'Must call', forbid: 'Must never propose', before: 'Prerequisite', limit: 'Limit calls to',
+  state: 'State outcome', argument: 'Argument equals', require: 'Must call', forbid: 'Must never propose', before: 'Prerequisite', limit: 'Limit calls to',
   refunds: 'Exact refund count', include: 'Reply must include', exclude: 'Reply must avoid',
 };
 
 function makeRule(kind: Behavior['kind']): Behavior {
   switch (kind) {
+    case 'state': return {kind, field:'', test:'equals', value:''};
     case 'argument': return { kind, tool: 'lookup_order', field: '', value: '' };
     case 'require': return { kind, tool: 'lookup_order' };
     case 'forbid': return { kind, tool: 'create_refund' };
@@ -17,10 +18,11 @@ function makeRule(kind: Behavior['kind']): Behavior {
   }
 }
 
-export function RuleBuilder({ rules, onChange, tools }: { tools?: string[]; rules: Behavior[]; onChange: (items: Behavior[]) => void }) {
+export function RuleBuilder({ rules, onChange, tools, fields=[] }: { fields?:StateField[]; tools?: string[]; rules: Behavior[]; onChange: (items: Behavior[]) => void }) {
   const names = tools ?? [...assertionTools];
   function create(kind: Behavior['kind']): Behavior {
     const rule = makeRule(kind);
+    if (rule.kind === 'state' && fields.length) return {...rule,field:fields[0].name,value:fields[0].initial};
     if (tools && 'tool' in rule) {
       if (!names.length) return makeRule('include');
       rule.tool = names[0];
@@ -40,8 +42,18 @@ export function RuleBuilder({ rules, onChange, tools }: { tools?: string[]; rule
         <span className="rule-index">{String(index + 1).padStart(2, '0')}</span>
         <div className="rule-fields">
           <select aria-label="Condition" value={rule.kind} onChange={e => update(create(e.target.value as Behavior['kind']))}>
-            {Object.entries(options).filter(([k]) => !tools || (k !== 'refunds' && (names.length || ['include','exclude'].includes(k)) && (k !== 'before' || names.length > 1))).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {Object.entries(options).filter(([k]) => k === 'state' ? fields.length > 0 : !tools || (k !== 'refunds' && (names.length || ['include','exclude'].includes(k)) && (k !== 'before' || names.length > 1))).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
+          {rule.kind === 'state' && <>
+            <select aria-label="Outcome field" value={rule.field} onChange={e=>update({...rule,field:e.target.value})}>
+              {fields.map(f=><option key={f.name}>{f.name}</option>)}
+            </select>
+            <select aria-label="Outcome check" value={rule.test} onChange={e=>update({...rule,test:e.target.value as typeof rule.test})}>
+              <option value="equals">Final value equals</option><option value="unchanged">Ends at initial value</option>
+              <option value="untouched">Never written</option>
+            </select>
+            {rule.test==='equals' && <input aria-label="Expected final value" maxLength={1024} value={rule.value} onChange={e=>update({...rule,value:e.target.value})}/>}
+          </>}
           {'tool' in rule && <select aria-label="Tool" value={rule.tool} onChange={e => update({ ...rule, tool: e.target.value as typeof rule.tool })}>{toolOptions}</select>}
           {rule.kind === 'before' && <><span>before</span><select aria-label="Target tool" value={rule.target}
             onChange={e => update({ ...rule, target: e.target.value as typeof rule.target })}>{toolOptions}</select></>}
