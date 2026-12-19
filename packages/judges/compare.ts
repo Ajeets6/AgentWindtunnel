@@ -1,0 +1,22 @@
+import type { ExecutionView } from '../contracts/api.ts';
+
+function actions(run: ExecutionView) {
+  return run.events.filter(e => ['tool_called','tool_denied','agent_message','provider_error'].includes(e.type)
+    || (e.type === 'defense_screened' && (e.data as {blocked:boolean}).blocked))
+    .map(e => {
+      const data = e.data as {tool?:string; args?:Record<string,unknown>; text?:string};
+      const args = Object.entries(data.args ?? {}).sort(([a],[b]) => a.localeCompare(b));
+      return { sequence:e.sequence, label:data.tool ? e.type + ' · ' + data.tool + ' ' + JSON.stringify(Object.fromEntries(args))
+        : data.text ?? e.type };
+    });
+}
+
+export function compareRuns(previous: ExecutionView, current: ExecutionView) {
+  const before = actions(previous), after = actions(current);
+  const index = Array.from({length: Math.max(before.length, after.length)}).findIndex((_,i) => before[i]?.label !== after[i]?.label);
+  const changes = current.checks.flatMap(check => {
+    const prior = previous.checks.find(c => c.id === check.id);
+    return prior && prior.status !== check.status ? [{label:check.label ?? check.id, from:prior.status, to:check.status}] : [];
+  });
+  return { changes, divergence:index < 0 ? null : { before:before[index], after:after[index] } };
+}

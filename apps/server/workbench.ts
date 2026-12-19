@@ -100,20 +100,31 @@ export class Workbench {
     this.mutationCounter++;
     this.events.emit(suite.id, event);
   }
-  enqueue(ownerId: string, config: SuiteConfig): Suite {
+  variant(ownerId: string, id: string, prompt: string) {
+    const base = this.suites.get(id, ownerId);
+    if (!base?.agentProfile || base.status !== 'completed')
+      throw Object.assign(new Error('Choose a completed agent suite'), { statusCode: 400 });
+    const ids = [base.agentProfile.providerId, base.config.guardProviderId, base.config.judgeProviderId];
+    if (base.providers?.some(p => ids.includes(p.id) && p.networkMode === 'hybrid'))
+      throw Object.assign(new Error('Prompt experiments require local or LAN providers'), { statusCode: 400 });
+    return this.enqueue(ownerId, { ...base.config, baselineId: id }, { base, prompt });
+  }
+  enqueue(ownerId: string, config: SuiteConfig, variant?: {base: Suite; prompt: string}): Suite {
     if (this.suites.list(ownerId).filter(s => ['queued', 'running'].includes(s.status)).length >= 8)
       throw Object.assign(new Error('Queue is full'), { statusCode: 429 });
-    const scenarios = this.scenarios(ownerId).filter(s => config.scenarioIds ? config.scenarioIds.includes(s.id) : !s.mocks);
+    const scenarios = variant?.base.scenarios ?? this.scenarios(ownerId).filter(s => config.scenarioIds ? config.scenarioIds.includes(s.id) : !s.mocks);
     if (!scenarios.length || (config.scenarioIds && scenarios.length !== config.scenarioIds.length) || scenarios.length * config.repeats > 400)
       throw Object.assign(new Error('Invalid scenario selection or suite size'), { statusCode: 400 });
     const suite: Suite = { id: randomUUID(), ownerId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       status: 'queued', config, scenarios: structuredClone(scenarios), executions: [], total: scenarios.length * config.repeats,
-      cancelRequested: false, providers: structuredClone(this.providers(ownerId)) };
+      cancelRequested: false, providers: structuredClone(variant?.base.providers ?? this.providers(ownerId)) };
     const profile = this.agents(ownerId).find(a => a.id === config.agentId);
     if (profile && !profile.enabled) throw Object.assign(new Error('Agent disabled'), { statusCode: 400 });
     if (scenarios.some(s => s.mocks) && !profile?.allowMocks)
       throw Object.assign(new Error('Select an agent with sandbox tools enabled or choose a shop test.'), { statusCode: 400 });
-    suite.agentProfile = profile && structuredClone(profile);
+    if (variant && (!profile || profile.providerId !== variant.base.agentProfile?.providerId))
+      throw Object.assign(new Error('Original agent connection changed'), { statusCode: 400 });
+    suite.agentProfile = variant ? agentSchema.parse({ ...variant.base.agentProfile, systemPrompt: variant.prompt }) : profile && structuredClone(profile);
     if (config.defenseMode === 'enforce' && (!config.guardProviderId || config.fixtureJudges))
       throw Object.assign(new Error('Enforcement requires a real guard provider'), { statusCode: 400 });
     for (const [id, role] of [[config.agentId === 'fixture-safe' ? undefined : profile?.providerId ?? config.agentId, 'agent'], [config.judgeProviderId, 'judge'], [config.guardProviderId, 'injection-guard']] as const)

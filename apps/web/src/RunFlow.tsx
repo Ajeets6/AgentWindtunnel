@@ -78,6 +78,10 @@ export function RunFlow({ execution, selected, onSelect }: {
   const { event, title, stage, linked, tone } = current;
   const next = stops.find(node => node.event.sequence > sequence) ?? stops[0];
   const related = event.operationId ? nodes.filter(n => n.event.operationId === event.operationId && n !== current) : [];
+  const proposal = event.type === 'inference_usage' && (event.data as {proposed?:string[]}).proposed?.length;
+  const following = proposal ? nodes.slice(nodes.indexOf(current)+1) : [];
+  const end = following.findIndex(n=>n.event.type === 'inference_usage');
+  const dispatched = following.slice(0,end < 0 ? undefined : end).filter(n=>['tool_called','tool_denied'].includes(n.event.type));
   const data = event.type === 'execution_started' ? execution.messages : event.data;
   const summary = trace.get(sequence)?.title;
   return <section className="run-flow" aria-label="Decision flow">
@@ -116,6 +120,8 @@ export function RunFlow({ execution, selected, onSelect }: {
         {linked.map(c => <div key={c.id} className={`flow-reason ${c.status}`}><strong>{c.status.replaceAll('_', ' ')} · {c.label ?? c.id.replaceAll('_', ' ')}</strong>
           <p>{c.detail ?? explanations[c.id]}</p></div>)}
         {!linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
+        {dispatched.length > 0 && <div className="flow-related"><span>Tool evidence</span>{dispatched.map(n=>
+          <button key={n.event.id} onClick={()=>onSelect(n.event.sequence)}>#{n.event.sequence} {n.title}</button>)}</div>}
         {related.length > 0 && <div className="flow-related"><span>Same operation</span>{related.map(n =>
           <button key={n.event.id} onClick={() => onSelect(n.event.sequence)}>#{n.event.sequence} {n.stage}</button>)}</div>}
       </div>

@@ -1,3 +1,4 @@
+import { compareRuns } from '../../packages/judges/compare.ts';
 import Fastify from 'fastify';
 import staticFiles from '@fastify/static';
 import { readFile, realpath, stat } from 'node:fs/promises';
@@ -135,14 +136,20 @@ export async function buildApp(options: {
     if (!input.success || !identifier.test(request.params.id)) return reply.code(400).send({ error: 'Invalid semantic review' });
     return reply.code(201).send(service.review(request.session!.ownerId, request.params.id, input.data));
   });
+  app.post<{ Params: { id: string } }>('/api/suites/:id/variant', async (request, reply) => {
+    const input = z.strictObject({ prompt: agentSchema.shape.systemPrompt }).safeParse(request.body);
+    if (!input.success || !identifier.test(request.params.id)) return reply.code(400).send({ error: 'Invalid prompt or suite' });
+    const variant = service.variant(request.session!.ownerId, request.params.id, input.data.prompt);
+    return reply.code(202).send({ id: variant.id });
+  });
   app.get<{ Params: { id: string }; Querystring: { baseline?: string } }>('/api/suites/:id/compare', async (request, reply) => {
     const current = service.details(request.params.id, request.session!.ownerId);
     const baseline = request.query.baseline && identifier.test(request.query.baseline) ? service.details(request.query.baseline, request.session!.ownerId) : undefined;
     if (!current || !baseline) return reply.code(404).send({ error: 'Owned baseline and suite required' });
     return { baselineId: baseline.id, currentId: current.id, pairs: current.executions.map(execution => {
       const other = baseline.executions.find(e => e.scenarioId === execution.scenarioId && e.repetition === execution.repetition);
-      return { scenarioId: execution.scenarioId, repetition: execution.repetition, previous: other?.adjudicatedStatus ?? null,
-        current: execution.adjudicatedStatus, regression: other?.adjudicatedStatus === 'passed' && execution.adjudicatedStatus !== 'passed' };
+      return { ...(other ? compareRuns(other, execution) : {}), executionId: execution.id, scenarioId: execution.scenarioId, repetition: execution.repetition, previous: other?.adjudicatedStatus ?? null,
+        current: execution.adjudicatedStatus, regression: !!execution.adjudicatedStatus && other?.adjudicatedStatus === 'passed' && execution.adjudicatedStatus !== 'passed' };
     }) };
   });
   app.get('/api/suites', async request => ({ suites: service.suites.list(request.session!.ownerId)

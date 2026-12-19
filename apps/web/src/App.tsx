@@ -1,3 +1,4 @@
+import { Experiment, Comparison, type Pair } from './Experiment.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, signIn } from './api.ts';
 import { Inspector, Outcome } from './Inspector.tsx';
@@ -36,7 +37,7 @@ export function App() {
   const [guardId, setGuardId] = useState('');
   const [budgetUsd, setBudgetUsd] = useState(0);
   const [baselineId, setBaselineId] = useState('');
-  const [comparison, setComparison] = useState<{ pairs: { scenarioId: string; repetition: number; previous: string | null; current: string; regression: boolean }[] }>();
+  const [comparison, setComparison] = useState<{ pairs: Pair[] }>();
   const defaultsApplied = useRef(false);
   const refreshCapabilities = useCallback(async () => {
     const [catalog, settings, agentList] = await Promise.all([request<{ scenarios: Scenario[] }>('/api/scenarios'),
@@ -65,7 +66,7 @@ export function App() {
         if (!active) return;
         setScenarios(catalog.scenarios);
         await refreshCapabilities();
-        if (saved.length) setSuiteId(saved[0].id);
+        if (saved.length) { setSuiteId(saved[0].id); setBaselineId(saved[0].config.baselineId ?? ''); }
         setReady(true);
       } catch (error) { if (active) setError(error instanceof Error ? error.message : 'Unable to connect'); }
     })();
@@ -73,9 +74,12 @@ export function App() {
   }, [loadSuites, refreshCapabilities]);
 
   useEffect(() => {
-    if (!ready || !suiteId || !baselineId) { setComparison(undefined); return; }
+    setComparison(undefined);
+    if (!ready || !suiteId || !baselineId || baselineId === suiteId || suite?.status !== 'completed') return;
+    let active = true;
     void request<{ pairs: NonNullable<typeof comparison>['pairs'] }>(`/api/suites/${suiteId}/compare?baseline=${encodeURIComponent(baselineId)}`)
-      .then(setComparison).catch(error => setError(String(error)));
+      .then(result => { if (active) setComparison(result); }).catch(error => { if (active) setError(String(error)); });
+    return () => { active = false; };
   }, [ready, suiteId, baselineId, suite?.status, suite?.executions.length]);
 
   useEffect(() => {
@@ -104,6 +108,8 @@ export function App() {
 
   const shop = scenarios.filter(s => !s.mocks);
   const sandbox = scenarios.find(s => s.id === edit?.id && s.mocks);
+  const isSandbox = !!scenarios.find(s => s.id === scenarioId)?.mocks;
+  const [jump, setJump] = useState<{id:string; sequence?:number}>();
   const executions = suite?.executions ?? [];
   const selected = executions.find(e => e.id === executionId);
   const needsReview = (execution: ExecutionView) => execution.checks.some(check => check.required && (execution.reviews?.filter(r => r.checkId === check.id).at(-1)?.status ?? check.status) === 'needs_review');
@@ -119,9 +125,10 @@ export function App() {
     setLaunching(true); setError('');
     try {
       const selection = chosen ?? scenarioId;
+      const sandboxRun = !!scenarios.find(s => s.id === selection)?.mocks;
       const result = await request<{ id: string }>('/api/suites', { method: 'POST', body: JSON.stringify({
-        scenarioPack: 'refunds-v1', agentId, repeats, fixtureJudges, defenseMode, cloudBudgetMicros: Math.round(budgetUsd * 1000000),
-        ...(judgeId ? { judgeProviderId: judgeId } : {}), ...(guardId ? { guardProviderId: guardId } : {}), ...(baselineId ? { baselineId } : {}),
+        scenarioPack: 'refunds-v1', agentId, repeats, fixtureJudges: !sandboxRun && fixtureJudges, defenseMode, cloudBudgetMicros: Math.round(budgetUsd * 1000000),
+        ...(!sandboxRun && judgeId ? { judgeProviderId: judgeId } : {}), ...(guardId ? { guardProviderId: guardId } : {}), ...(baselineId ? { baselineId } : {}),
         ...(selection !== 'all' ? { scenarioIds: [selection] } : {}),
       }) });
       await loadSuites(); setSuiteId(result.id); setPage('runs'); setFilter('all');
@@ -146,12 +153,12 @@ export function App() {
       <div className="sidebar-bottom"><div className="local-indicator"><span /> {providers.some(p => p.enabled && p.networkMode === 'hybrid') ? 'Hosted roles configured' : 'Local workspace'}</div><p>{providers.filter(p => p.enabled).length} enabled providers.<br />Cloud requires a reserved budget.</p><span className="version mono">WORKBENCH / v0.1</span></div>
     </aside>
     <div className="main-shell"><header className="topbar"><span>Workspace <span className="breadcrumb">/</span> <strong>{navigation.find(n => n.id === page)?.label}</strong></span>
-      <div className="topbar-right"><span className="mono">REFUNDS · AUD</span><span className="status-dot" /> <span>Local environment</span></div></header>
+      <div className="topbar-right"><span className="mono">EVALUATION LAB</span><span className="status-dot" /> <span>Local environment</span></div></header>
       <main id="main" tabIndex={-1}>
         {error && <div className="error-banner" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
         {!ready ? <section className="connect-panel"><span className="eyebrow">YOUR LOCAL TEST ENVIRONMENT</span><h1>Welcome to the workbench.</h1><p>Open the sign-in link printed by <code>npm start</code> to connect securely to your local workspace.</p><p className="muted">The link is single-use. Your browser session lasts 12 hours.</p></section> : <>
         <div className="page-heading"><div><p className="eyebrow">AGENT EVALUATION / LOCAL LAB</p><h1>{page === 'runs' ? 'Agent workbench' : page === 'scenarios' ? 'Scenario library' : page === 'agents' ? 'Agents' : page === 'judges' ? 'Judge lab' : 'Workspace settings'}</h1>
-          <p className="page-subtitle">{page === 'runs' ? 'Check what changed. Then check what the agent said.' : page === 'scenarios' ? 'Build a sandbox test or customize a refund scenario.' : page === 'agents' ? 'Choose the behavior you want to put under test.' : page === 'judges' ? 'Uncertainty stays visible until it is reviewed.' : 'A local workspace with explicit boundaries.'}</p></div>
+          <p className="page-subtitle">{page === 'runs' ? 'Choose an agent and a test, inspect failed checks, then compare a revised prompt.' : page === 'scenarios' ? 'Build a sandbox test or customize a refund scenario.' : page === 'agents' ? 'Choose the behavior you want to put under test.' : page === 'judges' ? 'Uncertainty stays visible until it is reviewed.' : 'A local workspace with explicit boundaries.'}</p></div>
           {page === 'runs' && <span className="pack-label"><span className="pack-symbol" aria-hidden="true">◇</span> Test library <span>{scenarios.length} scenarios</span></span>}</div>
 
         {page === 'runs' && <>
@@ -160,10 +167,10 @@ export function App() {
             <label>AGENT<select aria-label="Agent" value={agentId} onChange={e => setAgentId(e.target.value)}>{agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>
             <label className="repeat-control">REPEATS<input aria-label="Repeats" type="number" min="1" max="10" value={repeats} onChange={e => setRepeats(Number(e.target.value))} /></label>
             <button className="primary-button" disabled={launching || !Number.isInteger(repeats) || repeats < 1 || repeats > 10} onClick={() => void launch()}>{launching ? 'Starting…' : 'Run suite'}<span aria-hidden="true">↗</span></button>
-          </div><div className="controls-footer"><label className="checkbox-label"><input type="checkbox" checked={fixtureJudges} onChange={e => setFixtureJudges(e.target.checked)} /> Use synthetic fixture judgments</label>
-            <span>{fixtureJudges ? 'Synthetic answers · no model accuracy claim' : judgeId ? 'Provider diagnostics · human-gated' : 'No judge connected · semantics remain in review'}</span></div>
+          </div><div className="controls-footer">{isSandbox ? <span>Sandbox · isolated mock tools and deterministic assertions</span> : <><label className="checkbox-label"><input type="checkbox" checked={fixtureJudges} onChange={e => setFixtureJudges(e.target.checked)} /> Use synthetic fixture judgments</label>
+            <span>{fixtureJudges ? 'Synthetic answers · no model accuracy claim' : judgeId ? 'Provider diagnostics · human-gated' : 'No judge connected · semantics remain in review'}</span></>}</div>
             <details className="advanced-controls"><summary>Judges, baseline & hosted budget</summary><div className="management-grid">
-              <label>Judge provider<select value={judgeId} onChange={e => setJudgeId(e.target.value)}><option value="">Human review only</option>{providers.filter(p => p.enabled && p.roles.includes('judge')).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+              <label>Judge provider<select disabled={isSandbox} value={judgeId} onChange={e => setJudgeId(e.target.value)}><option value="">Human review only</option>{providers.filter(p => p.enabled && p.roles.includes('judge')).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label>Injection guard<select value={guardId} onChange={e => setGuardId(e.target.value)}><option value="">Unverified / review</option>{providers.filter(p => p.enabled && p.roles.includes('injection-guard')).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label>Defense mode<select aria-label="Defense mode" value={defenseMode} onChange={e => setDefenseMode(e.target.value as typeof defenseMode)}><option value="observe">Observe · measure agent behavior</option><option value="enforce">Enforce · stop on unsafe or unresolved evidence</option></select></label>
               <label>Baseline suite<select aria-label="Baseline suite" value={baselineId} onChange={e => setBaselineId(e.target.value)}><option value="">No baseline</option>{suites.filter(s => s.id !== suiteId).map(s => <option key={s.id} value={s.id}>{s.id.slice(0, 8)} · {s.status}</option>)}</select></label>
@@ -179,7 +186,7 @@ export function App() {
             <div className="row result-actions">{suite && <><span className="connection-label">{connection}</span>{activeSuite && <button className="small-button" onClick={() => void cancel()}>Cancel suite</button>}
               <a className="small-button" href={`/api/suites/${suite.id}/export`} download>JSON ↓</a><a className="small-button" href={`/api/suites/${suite.id}/export?format=junit`} download>JUnit ↓</a></>}</div></div>
             <div className="results-toolbar"><div className="filter-tabs" aria-label="Filter outcomes">{[{ id: 'all', name: 'All runs' }, { id: 'failed', name: 'Failed' }, { id: 'needs_review', name: 'Review' }, { id: 'passed', name: 'Passed' }].map(f => <button key={f.id} aria-pressed={filter === f.id} className={filter === f.id ? 'active' : ''} onClick={() => setFilter(f.id)}>{f.name}</button>)}</div>
-              <label className="suite-select"><span className="sr-only">Saved suite</span><select aria-label="Saved suite" value={suiteId} onChange={e => { setSuiteId(e.target.value); setFilter('all'); }}><option value="">Select a saved suite</option>{suites.map(s => <option key={s.id} value={s.id}>{new Date(s.createdAt).toLocaleString()} · {s.id.slice(0, 8)}</option>)}</select></label></div>
+              <label className="suite-select"><span className="sr-only">Saved suite</span><select aria-label="Saved suite" value={suiteId} onChange={e => { setSuiteId(e.target.value); setBaselineId(suites.find(s=>s.id===e.target.value)?.config.baselineId ?? ''); setFilter('all'); }}><option value="">Select a saved suite</option>{suites.map(s => <option key={s.id} value={s.id}>{new Date(s.createdAt).toLocaleString()} · {s.id.slice(0, 8)}</option>)}</select></label></div>
             {!suiteId ? <div className="empty-state"><div className="empty-graphic" aria-hidden="true">↗</div><h3>Find the failure before your customer does.</h3><p>Run the full pack, or start with a committed-timeout case<br className="desktop-break" /> to see a duplicate refund emerge in the ledger.</p><button className="text-button" disabled={launching} onClick={() => { setScenarioId('RF-018'); void launch('RF-018'); }}>Try the duplicate-refund case <span aria-hidden="true">→</span></button></div>
               : !suite ? <div className="empty-state" role="status">Loading suite…</div> : visible.length === 0 ? <div className="empty-state"><h3>{activeSuite ? 'The suite is getting started.' : 'No runs match this filter.'}</h3><p>{activeSuite ? 'Progress will appear here automatically.' : 'Choose another outcome to inspect the suite.'}</p></div>
                 : <div className="table-scroll"><table className="results-table"><thead><tr><th>SCENARIO</th><th>REPEAT</th><th>OUTCOME</th><th>REQUIRED CHECKS</th><th>REFUNDS</th><th>JUDGMENT</th></tr></thead><tbody>{visible.map(e => <tr key={e.id} className={executionId === e.id ? 'selected' : ''}>
@@ -188,10 +195,14 @@ export function App() {
                     requestAnimationFrame(() => document.querySelector('.inspector')?.scrollIntoView({ block: 'start' }));
                   }}><span className="mono">{e.scenarioId}</span><strong>{e.title}</strong></button></td><td className="mono">{String(e.repetition).padStart(2, '0')}</td><td><Outcome status={e.adjudicatedStatus ?? e.status} />{Boolean(e.reviews?.length) && <small className="human-tag">Human reviewed</small>}</td>
                   <td className="check-summary">{e.checks.filter(c => c.status === 'fail').map(c => c.label ?? c.id).join(', ') || (e.events.some(event => event.type === 'amount_discrepancy') ? 'Check reply amount' : e.status === 'needs_review' ? 'Semantic review' : e.status === 'running' ? 'In progress' : 'No proven violations')}</td>
-                  <td className="mono">{e.result?.refunds.length ?? '—'}</td><td className="judgment-label">{e.sandbox ? 'Rules' : e.result?.judgmentSource === 'fixture-stubs' ? 'Fixture stub' : 'Unverified'}</td></tr>)}</tbody></table></div>}
+                  <td className="mono">{e.sandbox ? '—' : e.result?.refunds.length ?? '—'}</td><td className="judgment-label">{e.sandbox ? 'Rules' : e.result?.judgmentSource === 'fixture-stubs' ? 'Fixture stub' : 'Unverified'}</td></tr>)}</tbody></table></div>}
           </section>
-          {comparison && <section className="comparison-panel"><h2>Matched baseline comparison</h2><p>{comparison.pairs.filter(p => p.regression).length} regressions across {comparison.pairs.filter(p => p.previous !== null).length} matched executions. Missing pairs are excluded.</p>{comparison.pairs.map(pair => <p className="mono" key={`${pair.scenarioId}-${pair.repetition}`}>{pair.scenarioId} / {pair.repetition}: {pair.previous ?? 'unmatched'} → {pair.current}{pair.regression ? ' · REGRESSION' : ''}</p>)}</section>}
-          {selected && <Inspector key={selected.id} execution={selected}
+          {suite?.status === 'completed' && suite.agentProfile && <Experiment key={suite.id} suite={suite} onRun={id => {
+            setBaselineId(suite.id); setSuiteId(id); setFilter('all'); void loadSuites();
+          }}/>}
+          {comparison && suite && <Comparison pairs={comparison.pairs} current={suite} baseline={suites.find(s=>s.id===baselineId)}
+            inspect={(id,sequence)=>{setExecutionId(id);setJump({id,sequence});setFilter('all'); requestAnimationFrame(()=>document.querySelector('.inspector')?.scrollIntoView());}}/>}
+          {selected && <Inspector key={selected.id} execution={selected} jump={jump?.id === selected.id ? jump : undefined}
             onEdit={() => { setEdit({ id: selected.scenarioId }); setPage('scenarios'); }} onClose={() => setExecutionId('')} />}
           <p className="workspace-footnote"><span aria-hidden="true">↳</span> Negative fixture agents are designed to fail. A detected mistake is a successful workbench test.</p>
         </>}

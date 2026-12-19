@@ -1,6 +1,6 @@
 import { RunFlow } from './RunFlow.tsx';
 import { decisionTrace } from './decisions.ts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
 
 export function Outcome({ status }: { status: string }) {
@@ -10,10 +10,11 @@ export function Outcome({ status }: { status: string }) {
 }
 
 /** Untrusted content is always a React text child; no HTML/Markdown interpretation. */
-export function Inspector({ execution, onClose, onEdit }: { execution: ExecutionView; onClose?: () => void; onEdit?: () => void }) {
+export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequence?: number}; execution: ExecutionView; onClose?: () => void; onEdit?: () => void }) {
   const [tab, setTab] = useState('conversation');
   const [highlight, setHighlight] = useState<string | undefined>();
   const [sequence, setSequence] = useState<number>();
+  useEffect(()=>{ if(jump) setSequence(jump.sequence); },[jump]);
   const [alertsOnly, setAlertsOnly] = useState(false);
   const trace = decisionTrace(execution);
   const alerts = trace.filter(row => row.alert);
