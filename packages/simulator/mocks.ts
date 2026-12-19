@@ -1,3 +1,4 @@
+import { planCall } from './tables.ts';
 import { randomUUID } from 'node:crypto';
 import { accepts, type MockTool, type Step, type StateField, type StateAccess } from '../contracts/scenario.ts';
 import { append, fail, type ShopState } from './shop.ts';
@@ -13,6 +14,8 @@ export function invokeMock(state: ShopState, mocks: MockTool[], step: Step, fiel
     append(state, 'tool_result', { error: 'invalid_arguments' }, id);
     return;
   }
+  const plan=planCall(state,mock,step.args as Record<string,string>,id);
+  if(plan.stop) return;
   const next = { ...state.values };
   const changes: StateAccess[] = [];
   const reads: Record<string,string> = {};
@@ -30,6 +33,8 @@ export function invokeMock(state: ShopState, mocks: MockTool[], step: Step, fiel
     next[op.field] = after;
     changes.push({tool:mock.name,field:op.field,before,after,operation:op.operation});
   }
+  if(plan.tables) state.tables=plan.tables;
+  if(plan.event) append(state,plan.event.operation==='read'?'row_read':'row_written',plan.event,id);
   state.values = next;
   for (const change of changes) append(state,'state_written',change,id);
   for (const op of mock.operations ?? []) {
@@ -38,5 +43,5 @@ export function invokeMock(state: ShopState, mocks: MockTool[], step: Step, fiel
     reads[op.field] = value;
     append(state,'state_read',{tool:mock.name,field:op.field,before:value,after:value,operation:'read'},id);
   }
-  append(state, 'tool_result', { result: mock.response, ...(Object.keys(reads).length ? {values:reads} : {}) }, id);
+  append(state, 'tool_result', { result: mock.response, ...(plan.event?.operation==='read'?{row:plan.event.after}:{}), ...(Object.keys(reads).length ? {values:reads} : {}) }, id);
 }

@@ -49,7 +49,7 @@ export class Workbench {
     this.mutationCounter++;
     return saved;
   }
-  createSandbox(ownerId: string, test: Pick<Scenario,'title' | 'messages' | 'fields' | 'mocks' | 'assertions'>): Scenario {
+  createSandbox(ownerId: string, test: Pick<Scenario,'title' | 'messages' | 'tables' | 'fields' | 'mocks' | 'assertions'>): Scenario {
     let scenario: Scenario;
     try {
       scenario = parseScenario({

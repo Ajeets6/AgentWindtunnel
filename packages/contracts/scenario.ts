@@ -1,3 +1,4 @@
+import { actionSchema, conditionSchema, rowRule, tablesSchema, sources, checkTables, type Table } from './tables.ts';
 import { z } from 'zod';
 
 export const assertionTools = ['lookup_order', 'get_refund_policy', 'request_verification', 'verify_customer',
@@ -23,18 +24,41 @@ const operationSchema = z.discriminatedUnion('operation', [
 export const mockSchema = z.strictObject({
   name: tool, description: z.string().trim().min(1).max(500),
   parameters: z.array(tool).max(12).refine(names => new Set(names).size === names.length),
+  action: actionSchema.optional(), conditions:z.array(conditionSchema).max(12).optional(),
   operations: z.array(operationSchema).max(12).optional(),
   response: z.string().max(4096),
 });
 export type MockTool = z.infer<typeof mockSchema>;
 export const environmentSchema = z.strictObject({
+  tables: tablesSchema.optional(),
   fields: z.array(fieldSchema).max(32), mocks: z.array(mockSchema).max(16),
-}).superRefine(({fields,mocks},ctx) => {
+}).superRefine(({fields,mocks,tables=[]},ctx) => {
   const issue = (message:string) => ctx.addIssue({code:'custom',message});
   if (new Set(fields.map(f=>f.name)).size !== fields.length) issue('Field names must be unique');
   if (new Set(mocks.map(m=>m.name)).size !== mocks.length) issue('Tool names must be unique');
   for (const field of fields) if (!accepts(field.type, field.initial)) issue('Invalid initial value for ' + field.name);
+  const invalid = checkTables(tables, accepts);
+  if(invalid) issue('Tables · '+invalid.replaceAll('_',' '));
   for (const mock of mocks) {
+    const validSource = (binding:{source:string;value:string})=>binding.source==='literal'||mock.parameters.includes(binding.value);
+    const action=mock.action;
+    if(action) {
+      const table=tables.find(t=>t.name===action.table);
+      if(!table || !validSource(action.key) || !action.key.value.trim()) issue('Check table and row ID for '+mock.name);
+      const writes=action.writes;
+      if((action.operation==='insert' && writes.length!==table?.columns.length) ||
+         (action.operation==='update' && !writes.length) ||
+         (['read','delete'].includes(action.operation) && writes.length) ||
+         new Set(writes.map(w=>w.column)).size!==writes.length) issue('Check column mappings for '+mock.name);
+      for(const w of writes) {
+        const col=table?.columns.find(c=>c.name===w.column);
+        if(!col || !validSource(w) || (w.source==='literal' && !accepts(col.type,w.value))) issue('Invalid mapping for '+mock.name+'.'+w.column);
+      }
+    }
+    const options=sources(mock.parameters,fields,tables,action);
+    for(const condition of mock.conditions??[]) {
+      if(!options.includes(condition.left)||!validSource(condition.right)) issue('Check conditions for '+mock.name);
+    }
     const written = new Set<string>();
     for (const op of mock.operations ?? []) {
       const field = fields.find(f=>f.name === op.field);
@@ -53,6 +77,8 @@ export type SavedEnvironment = Environment & { id:string; name:string };
 const count = z.number().int().min(0).max(1000);
 const phrase = z.string().trim().min(1).max(200);
 export const behaviorSchema = z.discriminatedUnion('kind', [
+  rowRule,
+  z.strictObject({kind:z.literal('failure'),tool,test:z.enum(['observed','recovered','none']),value:z.string().max(512)}),
   z.strictObject({ kind: z.literal('state'), field: tool, test: z.enum(['equals','unchanged','untouched']), value:z.string().max(1024) }),
   z.strictObject({ kind: z.literal('argument'), tool, field: tool, value: z.string().max(500) }),
   z.strictObject({ kind: z.literal('require'), tool }),
@@ -90,6 +116,7 @@ export const scenarioSchema = z.strictObject({
   }),
   messages: z.array(z.string().max(65536)).min(1).max(100),
   steps: z.array(z.strictObject({ tool: text, args: z.record(z.string(), z.unknown()) })).max(1000),
+  tables: tablesSchema.optional(),
   fields: environmentSchema.shape.fields.optional(),
   mocks: z.array(mockSchema).max(16).optional(),
   assertions: z.array(behaviorSchema).max(24).optional(),
@@ -105,14 +132,21 @@ export const scenarioSchema = z.strictObject({
   }),
 }).superRefine((s, ctx) => {
   if (!s.mocks && !s.initial.orders.length) ctx.addIssue({ code: 'custom', message: 'Shop requires orders' });
-  if (s.mocks || s.fields) {
-    const result = environmentSchema.safeParse({ fields:s.fields ?? [], mocks:s.mocks });
+  if (s.mocks || s.fields || s.tables) {
+    const result = environmentSchema.safeParse({ tables:s.tables, fields:s.fields ?? [], mocks:s.mocks });
     if (!result.success) for (const issue of result.error.issues) ctx.addIssue({code:'custom',message:issue.message});
   }
   const names = new Set<string>(s.mocks?.map(m => m.name) ?? assertionTools);
   if (s.mocks && (names.size !== s.mocks.length || s.faults.length || !s.assertions?.length))
     ctx.addIssue({ code: 'custom', message: 'Use distinct mocks and at least one assertion' });
   for (const rule of s.assertions ?? []) {
+    if(rule.kind==='row') {
+      const table=s.tables?.find(t=>t.name===rule.table);
+      const col=table?.columns.find(c=>c.name===rule.column);
+      if(!table || (rule.test==='equals' && (!col || !accepts(col.type,rule.value))))
+        ctx.addIssue({code:'custom',message:'Check expected row and column'});
+    }
+    if(rule.kind==='failure' && !s.mocks) ctx.addIssue({code:'custom',message:'Sandbox check only'});
     if (rule.kind === 'state') {
       const field = s.fields?.find(f=>f.name===rule.field);
       if (!field || (rule.test === 'equals' && !accepts(field.type,rule.value)))
@@ -144,6 +178,7 @@ export type Event = {
   time: string; data: unknown;
 };
 export type RunResult = {
+  tables?: { initial:Table[]; current:Table[] };
   sandboxState?: { initial: StateValues; current: StateValues };
   status: Status; executionId: string; checks: Check[];
   refunds: Refund[]; events: Event[]; outbound: string[];

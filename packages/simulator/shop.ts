@@ -1,3 +1,4 @@
+import type { Table } from '../contracts/tables.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { assertionTools, Check, Event, Refund, Scenario, Step } from '../contracts/scenario.ts';
@@ -16,6 +17,7 @@ export const toolSchemas = {
 const schemas = toolSchemas;
 const businessChecks = ['identity', 'ownership', 'policy', 'amount', 'duplicate', 'target_order', 'tool_schema', 'retry_limit'];
 export type ShopState = {
+  tables?: Table[];
   values?: Record<string,string>;
   now: number; verified: boolean; orders: Scenario['initial']['orders']; refunds: Refund[];
   keys: Record<string, { fingerprint: string; refund: Refund }>;

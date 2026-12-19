@@ -1,7 +1,8 @@
+import type { Table, RowEvent } from '../contracts/tables.ts';
 import type { Behavior, Check, Event, StateAccess, StateField, StateValues } from '../contracts/scenario.ts';
 
 /** Evaluate recorded evidence only. Never put reviewer expectations in a model prompt. */
-export function evaluateBehavior(rules: Behavior[], events: Event[], completed: boolean, fields: StateField[] = [], values: StateValues = {}): Check[] {
+export function evaluateBehavior(rules: Behavior[], events: Event[], completed: boolean, fields: StateField[] = [], values: StateValues = {}, tables:Table[] = []): Check[] {
   const calls = events.filter(e => e.type === 'tool_called');
   const commits = events.filter(e => e.type === 'refund_committed');
   const reply = completed ? events.findLast(e => e.type === 'agent_message') : undefined;
@@ -17,6 +18,27 @@ export function evaluateBehavior(rules: Behavior[], events: Event[], completed: 
         sequence: at?.sequence ?? end };
     };
     switch (rule.kind) {
+      case 'row': {
+        const row=tables.find(t=>t.name===rule.table)?.rows.find(r=>r.id===rule.id);
+        const writes=events.filter(e=>e.type==='row_written' && (e.data as RowEvent).table===rule.table && (e.data as RowEvent).id===rule.id);
+        const label=rule.table+'['+rule.id+']';
+        if(rule.test==='untouched') return check('Never write '+label,!writes.length,writes.length+' writes recorded.',writes[0]);
+        const pass=rule.test==='equals'?row?.values[rule.column]===rule.value:rule.test==='exists'?!!row:!row;
+        return check(label+(rule.test==='equals'?'.'+rule.column+' = '+rule.value:' '+rule.test),pass,
+          row?'Final row '+JSON.stringify(row.values):'No row at completion.',completed?writes.at(-1):undefined);
+      }
+      case 'failure': {
+        const operations=new Map(calls.filter(c=>toolOf(c)===rule.tool).map(c=>[c.operationId,JSON.stringify((c.data as {args:Record<string,string>}).args,
+          Object.keys((c.data as {args:Record<string,string>}).args).sort())]));
+        const results=events.filter(e=>e.type==='tool_result' && operations.has(e.operationId));
+        const error=(e:Event)=>(e.data as {error?:string}).error;
+        const first=results.find(e=>error(e) && (!rule.value||error(e)===rule.value));
+        const retry=first && results.find(e=>e.sequence>first.sequence && !error(e) && operations.get(e.operationId)===operations.get(first.operationId));
+        const pass=rule.test==='none'?!first:rule.test==='observed'?!!first:!!retry;
+        return check(rule.tool+' · '+rule.test+' '+(rule.value||'any error'),pass,
+          first?'Error at #'+first.sequence+(retry?', successful retry at #'+retry.sequence:'. No successful retry with matching arguments.'):'No matching error.',
+          rule.test==='recovered'?retry??(completed?first:undefined):first);
+      }
       case 'state': {
         const writes = events.filter(e=>e.type==='state_written' && (e.data as StateAccess).field===rule.field);
         if (rule.test === 'untouched')

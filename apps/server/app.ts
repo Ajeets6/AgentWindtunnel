@@ -101,7 +101,7 @@ export async function buildApp(options: {
   app.post('/api/sandbox-tests', async (request, reply) => {
     const input = z.strictObject({
       title: z.string().trim().min(6).max(200), messages: scenarioSchema.shape.messages,
-      fields: scenarioSchema.shape.fields, mocks: scenarioSchema.shape.mocks.unwrap(), assertions: scenarioSchema.shape.assertions.unwrap().min(1),
+      tables: scenarioSchema.shape.tables, fields: scenarioSchema.shape.fields, mocks: scenarioSchema.shape.mocks.unwrap(), assertions: scenarioSchema.shape.assertions.unwrap().min(1),
     }).safeParse(request.body);
     if (!input.success) return reply.code(400).send({ error: input.error.issues.map(i => i.path.join('.') + ' ' + i.message).join(', ') });
     return reply.code(201).send(service.createSandbox(request.session!.ownerId, input.data));
