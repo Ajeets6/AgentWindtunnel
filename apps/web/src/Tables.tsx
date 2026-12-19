@@ -99,6 +99,16 @@ export function TableTool({tables,fields,mock,update}:{tables:Table[];fields:Sta
   const {action,conditions=[],parameters}=mock;
   const table=tables.find(t=>t.name===action?.table);
   const options=sources(parameters,fields,tables,action);
+  function describeSource(path:string) {
+    const [kind,key,column]=path.split('.');
+    switch(kind) {
+      case 'arg': return 'Argument · '+key;
+      case 'field': return 'Field · '+key;
+      case 'row': return key==='exists'?'Row exists':table?.name+' · '+column;
+      case 'related': return key+' → '+table?.columns.find(c=>c.name===key)?.references+' · '+column;
+      default: return 'Tool attempt number';
+    }
+  }
   function configure(table:Table,operation:Action['operation']) {
     const columns=operation==='insert'?table.columns:operation==='update'?table.columns.slice(0,1):[];
     update({action:{table:table.name,operation,key:action?.key??(parameters.length?{source:'argument',value:parameters[0]}:{source:'literal',value:''}),
@@ -133,11 +143,19 @@ export function TableTool({tables,fields,mock,update}:{tables:Table[];fields:Sta
     {conditions.map((rule,i)=>{
       const patch=(change:Partial<Condition>)=>update({conditions:conditions.map((c,j)=>i===j?{...c,...change}:c)});
       return <div className="env-line" key={i}>
+        <div className="condition-order">
+          <strong>Rule {i+1}</strong>
+          {i>0 && <button type="button" className="small-button" onClick={()=>{
+            const ordered=conditions.slice();
+            [ordered[i-1],ordered[i]]=[ordered[i],ordered[i-1]];
+            update({conditions:ordered});
+          }}>Move up</button>}
+        </div>
         <label>If<select required value={rule.left} onChange={e=>patch({left:e.target.value})}>
-          <option value="">Choose…</option>{options.map(s=><option key={s}>{s}</option>)}
+          <option value="">Choose…</option>{options.map(s=><option key={s} value={s}>{describeSource(s)}</option>)}
         </select></label>
         <label>Comparison<select value={rule.operator} onChange={e=>patch({operator:e.target.value as Condition['operator']})}>
-          <option value="equals">Equals</option><option value="differs">Differs from</option><option value="below">Below</option><option value="above">Above</option>
+          <option value="equals">Equals</option><option value="differs">Differs from</option><option value="below">Below (integer)</option><option value="above">Above (integer)</option>
         </select></label>
         <BindingEditor label="Compare with" parameters={parameters} binding={rule.right} update={right=>patch({right})}/>
         <label>Then<select value={rule.outcome} onChange={e=>patch({outcome:e.target.value as Condition['outcome']})}>

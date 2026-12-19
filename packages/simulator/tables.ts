@@ -34,7 +34,10 @@ export function planCall(state:ShopState, mock:MockTool, args:Record<string,stri
     const numeric=actual!==undefined && accepts('integer',actual) && accepts('integer',expected);
     const matched=actual!==undefined && (rule.operator==='equals'?actual===expected:
       rule.operator==='differs'?actual!==expected:numeric && (rule.operator==='below'?Number(actual)<Number(expected):Number(actual)>Number(expected)));
+    const [,reference]=rule.left.split('.');
+    const parent=rule.left.startsWith('related.') ? table?.columns.find(c=>c.name===reference)?.references : undefined;
     append(state,'condition_checked',{tool:mock.name,attempt,index:index+1,left:rule.left,actual:actual??null,
+      ...(parent?{relatedTable:parent,relatedId:before?.values[reference]}:{}),
       operator:rule.operator,expected,matched,outcome:matched?rule.outcome:'continue',table:table?.name,id},operationId);
     if(!matched) continue;
     if(rule.outcome==='error') return stop(rule.message);

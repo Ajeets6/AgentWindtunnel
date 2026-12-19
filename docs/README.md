@@ -52,14 +52,16 @@ The browser uses its session cookie. Internal clients can use a session's bearer
 | `GET /api/executions/:id` | Owned execution details |
 | `POST /api/executions/:id/reviews` | Append a semantic human label without changing original checks |
 | `GET /api/reviews` | Operational review counts and matrix; no accuracy claim |
-| `GET /api/environments`, `POST /api/environments` | List owner-scoped templates or save a named copy with fields and mock tools |
-| `POST /api/sandbox-tests` | Save an immutable test with messages, initial fields, mock operations and assertions for the sandbox-v1 pack |
+| `GET /api/environments`, `POST /api/environments` | List owner-scoped templates or save a named copy with fields, tables and mock tools |
+| `POST /api/sandbox-tests` | Save an immutable test with messages, initial fields, related tables, conditional responses, mock operations and assertions for the sandbox-v1 pack |
 | `POST /api/suites/:id/variant` | Rerun a completed local profile suite with a revised prompt |
 | `POST /api/scenarios` | Create an immutable copy with reviewed messages/actions |
 | `POST /api/providers`, `POST /api/providers/test` | Explicit provider roles/configuration and synthetic availability/tool probes |
 | `GET /api/suites/:id/compare?baseline=ID` | Compare owned suites over matching scenario/repetition pairs |
 | `GET /api/suites/:id/export?format=json\|junit` | Inert attachment export |
 | `GET /api/artifacts/:id` | Owned attachment with canonical-path checks |
+
+[Relational tests](../README.md#test-recovery-with-related-tables) support up to eight tables, 12 typed columns per table, 100 rows per table and 12 ordered conditions per tool. Tables are isolated per execution and saved with the cursor. The sandbox uses in-memory row operations and SQLite checkpoints. It does not execute SQL supplied by users or agents.
 
 Suite requests accept `scenarioPack: "refunds-v1"` or `"sandbox-v1"`, an `agentId` (`fixture-safe` or a configured provider), `repeats: 1..10`, optional unique `scenarioIds`, and optional `fixtureJudges` (default false). Optional `judgeProviderId`, `guardProviderId`, `baselineId` and `cloudBudgetMicros` are explicit trusted configuration. A suite is capped at 400 executions; each owner may have eight queued/running suites. `fixture-safe` replays authored actions, including deliberate mistakes, rather than guaranteeing safe agent behavior.
 

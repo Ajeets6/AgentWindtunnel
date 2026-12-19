@@ -1,5 +1,5 @@
 import type { RowEvent } from '../../../packages/contracts/tables.ts';
-type Branch = {left:string; actual:string|null; operator:string; expected:string; matched:boolean; attempt:number; outcome:string};
+type Branch = {relatedTable?:string; relatedId?:string; left:string; actual:string|null; operator:string; expected:string; matched:boolean; attempt:number; outcome:string};
 import { useLayoutEffect, useRef } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
 import type { Check, Event, StateAccess } from '../../../packages/contracts/scenario.ts';
@@ -139,13 +139,14 @@ export function RunFlow({ execution, selected, onSelect }: {
           <span><b>{String(n.event.sequence).padStart(2, '0')}</b>{n.stage}</span>
           <strong>{n.title}</strong>
         </button>
-        {n.tone !== 'normal' && <span className="flow-branch"><span>{n.failures.length ? n.failures.map(c => c.label ?? c.id).join(' · ') : n.tone === 'failure' ? 'Error' : 'Flagged'}</span></span>}
+        {n.tone !== 'normal' && <span className="flow-branch"><span>{n.failures.length ? n.failures.map(c => c.label ?? c.id).join(' · ') : n.tone === 'failure' ? 'Error' : n.event.type==='tool_result'?'Tool error':'Flagged'}</span></span>}
       </div>)}
     </div>
     <div className={`flow-detail ${tone}`} aria-live="polite">
       <div>
         <div className="flow-id">Event {sequence} / {stage}{current.ms !== undefined && ` · ${current.ms} ms`}</div>
         <h4>{title}</h4>
+        {branch?.relatedTable && <p>Linked row · {branch.relatedTable}[{branch.relatedId??'missing'}]</p>}
         {branch && <p>Observed <b>{JSON.stringify(branch.actual)}</b> · {branch.matched?'Matched. Return '+branch.outcome+' without writing.':'No match. Continue.'}</p>}
         {row && Object.keys(row.after?.values??row.before?.values??{}).map(key=>{
           const from=row.before?.values[key], to=row.after?.values[key];

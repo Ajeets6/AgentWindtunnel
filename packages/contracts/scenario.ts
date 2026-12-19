@@ -45,6 +45,8 @@ export const environmentSchema = z.strictObject({
     if(action) {
       const table=tables.find(t=>t.name===action.table);
       if(!table || !validSource(action.key) || !action.key.value.trim()) issue('Check table and row ID for '+mock.name);
+      if(action.key.source==='literal' && (action.key.value.length>100 || action.key.value.trim()!==action.key.value))
+        issue('Use a row ID of 1–100 characters without outer spaces for '+mock.name);
       const writes=action.writes;
       if((action.operation==='insert' && writes.length!==table?.columns.length) ||
          (action.operation==='update' && !writes.length) ||
@@ -57,6 +59,8 @@ export const environmentSchema = z.strictObject({
     }
     const options=sources(mock.parameters,fields,tables,action);
     for(const condition of mock.conditions??[]) {
+      if(['above','below'].includes(condition.operator) && condition.right.source==='literal' && !accepts('integer',condition.right.value))
+        issue('Numeric conditions require an integer for '+mock.name);
       if(!options.includes(condition.left)||!validSource(condition.right)) issue('Check conditions for '+mock.name);
     }
     const written = new Set<string>();

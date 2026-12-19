@@ -73,6 +73,17 @@ After building, `node scripts/smoke-studio.ts` exercises the local Qwen workflow
 
 To reproduce a failure, change the inventory example's starting stock from 5 to 6 and keep the expected final stock at 4. One reservation leaves 5. The failed assertion links to the last stock write.
 
+## Test recovery with related tables
+
+1. In **Agents**, enable sandbox tools. Try “Close the requested ticket. Retry a temporary error once with the same ticket ID. Stop on account_disabled.”
+2. In **Scenarios → Create sandbox test**, load **Tickets · retry example**. Each ticket links to a customer. The first call for an active customer returns `temporary_error`. The retry updates the ticket status.
+3. Run the test and select **Attempt 2** in the graph. Follow **Row · update** to see the changed status. The test also checks that ticket T2 stayed untouched.
+4. For a refusal test, set customer C1's active value to false. Change **Tool error** to **Error observed** with `account_disabled`, expect T1 to stay open and limit calls to one. Run the new test and inspect the matched rule and linked customer.
+
+Each table has a unique text ID per row. A text column can reference an existing row in another table. Create the parent first. Each tool can read, insert, update or delete one row by a fixed ID or tool argument. Read operations return the row. Mutations return the configured reply. A duplicate key, missing row, invalid value or broken link returns an error without committing any row or field changes.
+
+Conditions run in order against the pre-call data. The first match returns the configured error or reply and skips writes. A missing value never matches. Use **Row exists** to test for missing rows. Numeric comparisons use canonical integers. Attempt counts cover all calls of that tool in the run. **Successful retry** requires a later non-error result from the same tool with the same arguments after the first matching error. Use a row check to verify the actual outcome.
+
 ## Test a refund agent
 
 Use **Scenarios → Assertions** to specify required tools, forbidden actions, call order, limits, refund counts and final reply text. Save a copy and run it. The decision graph opens at the first failure and links each check to its evidence. See [behavioral assertions](docs/decision-review.md#set-behavioral-assertions) for examples.
