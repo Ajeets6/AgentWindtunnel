@@ -1,515 +1,153 @@
-.inspector{
-  border:1px solid #d6ddd4;
-  background:#fff;
-  border-radius:7px;
-  overflow:hidden}
-  .inspector-heading{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:15px;
-    padding:23px 22px;
-    background:#fafbf8;
-    border-bottom:1px solid #e0e6da}
-    .inspector-heading h2{
-      font-size:19px;
-      margin:0 0 10px}
-      .inspector-heading .eyebrow{
-        font-size:8px;
-        letter-spacing:1px;
-        margin:0 0 9px}
-        .inspector-heading .eyebrow>span{
-          margin-left:8px;
-          color:#8b9982}
-          .inspector-heading .muted{
-            font-size:9px;
-            margin:0}
-            .icon-button{
-              font-size:23px;
-              color:#9ba791;
-              padding:0 3px}
-              .inspector-columns{
-                display:grid;
-                grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)}
-                .inspect-panel{
-                  min-width:0;
-                  padding:20px;
-                  border-right:1px solid #e4e9de}
-                  .inspect-panel:last-child{
-                    border:0}
-                    .inspect-panel h3{
-                      font-size:11px;
-                      display:flex;
-                      justify-content:space-between;
-                      align-items:center;
-                      margin-bottom:21px;
-                      font-weight:600;
-                      color:#45573d}
-                      .inspect-panel h3>span{
-                        font-size:8px;
-                        font-weight:400;
-                        color:#97a18c}
-                        .message{
-                          border:1px solid #e5eadf;
-                          border-radius:4px;
-                          padding:13px;
-                          margin-bottom:15px;
-                          background:#fafcf7}
-                          .event-label{
-                            font-family:var(--mono);
-                            font-size:8px;
-                            letter-spacing:.8px;
-                            color:#8b9880}
-                            .message p{
-                              font-size:11px;
-                              color:#4b5c41;
-                              line-height:1.7;
-                              margin:9px 0 0;
-                              white-space:pre-wrap;
-                              overflow-wrap:anywhere}
-                              .agent-message{
-                                background:#f3f7fc;
-                                border-color:#e0e8f4;
-                                margin:18px 0 0}
-                                .agent-message .event-label{
-                                  color:#8196ad}
-                                  .timeline{
-                                    border:1px solid #e8ece2;
-                                    border-radius:4px;
-                                    overflow:hidden}
-                                    .event{
-                                      background:#fff;
-                                      border-bottom:1px solid #e9eee3}
-                                      .event:last-child{
-                                        border:0}
-                                        .event summary{
-                                          display:flex;
-                                          align-items:center;
-                                          gap:10px;
-                                          list-style:none;
-                                          cursor:pointer;
-                                          padding:10px;
-                                          font-family:var(--mono);
-                                          font-size:9px;
-                                          color:#65765b}
-                                          .event summary::-webkit-details-marker{
-                                            display:none}
-                                            .event-number{
-                                              color:#b2bda4;
-                                              font-size:8px}
-                                              .event-glyph{
-                                                margin-left:auto;
-                                                color:#9bab8c;
-                                                font-size:13px}
-                                                .event[open] .event-glyph{
-                                                  transform:rotate(45deg)}
-                                                  .event pre{
-                                                    font-family:var(--mono);
-                                                    font-size:9px;
-                                                    line-height:1.8;
-                                                    white-space:pre-wrap;
-                                                    overflow-wrap:anywhere;
-                                                    padding:0 12px 12px;
-                                                    margin:0;
-                                                    color:#708063;
-                                                    max-height:280px;
-                                                    overflow:auto}
-                                                    .event.highlight{
-                                                      background:#eff5fc}
-                                                      .check-list{
-                                                        display:flex;
-                                                        flex-direction:column}
-                                                        .check{
-                                                          display:flex;
-                                                          align-items:center;
-                                                          justify-content:space-between;
-                                                          padding:10px 0;
-                                                          text-align:left;
-                                                          border-bottom:1px solid #eef1e8;
-                                                          gap:7px}
-                                                          .check>.mono{
-                                                            font-size:9px;
-                                                            color:#67775e;
-                                                            overflow-wrap:anywhere;
-                                                            min-width:0}
-                                                            .check.selected{
-                                                              background:#eef4fc;
-                                                              box-shadow:0 0 0 6px #eef4fc}
-                                                              .check .outcome{
-                                                                font-size:8px;
-                                                                padding:3px 6px}
-                                                                .panel-note{
-                                                                  background:#f5f7f0;
-                                                                  padding:14px;
-                                                                  margin:22px 0 0;
-                                                                  border:1px solid #e6ecdc;
-                                                                  border-radius:4px}
-                                                                  .panel-note p{
-                                                                    font-size:10px;
-                                                                    color:#89987b;
-                                                                    line-height:1.8;
-                                                                    margin:9px 0 0}
-                                                                    .state-verification{
-                                                                      display:flex;
-                                                                      justify-content:space-between;
-                                                                      gap:10px;
-                                                                      font-size:9px;
-                                                                      color:#809070;
-                                                                      margin:0 0 22px}
-                                                                      .state-verification .mono{
-                                                                        font-size:8px;
-                                                                        color:#576b47}
-                                                                        .state-order{
-                                                                          border:1px solid #e5ebdc;
-                                                                          border-radius:4px;
-                                                                          padding:14px;
-                                                                          margin:0 0 12px}
-                                                                          .state-order.changed{
-                                                                            border-color:#b9d0b1;
-                                                                            background:#f8fcf4}
-                                                                            .state-order strong{
-                                                                              font-size:11px;
-                                                                              color:#617c51}
-                                                                              .state-tag{
-                                                                                font-family:var(--mono);
-                                                                                font-size:7px;
-                                                                                letter-spacing:.5px;
-                                                                                color:#a1ae91}
-                                                                                .state-order.changed .state-tag{
-                                                                                  color:#729b59}
-                                                                                  .state-order dl{
-                                                                                    margin:17px 0 0}
-                                                                                    .state-order dl>div{
-                                                                                      display:flex;
-                                                                                      align-items:start;
-                                                                                      justify-content:space-between;
-                                                                                      gap:10px;
-                                                                                      margin:12px 0 0;
-                                                                                      font-size:9px}
-                                                                                      .state-order dt{
-                                                                                        color:#8c9a7c;
-                                                                                        line-height:1.5}
-                                                                                        .state-order dd{
-                                                                                          font-family:var(--mono);
-                                                                                          margin:0;
-                                                                                          white-space:nowrap;
-                                                                                          color:#5f7550;
-                                                                                          font-size:9px;
-                                                                                          line-height:1.5}
-                                                                                          .state-order dd>span{
-                                                                                            padding:0 5px;
-                                                                                            color:#a6b498}
-                                                                                            .panel-note .big-number{
-                                                                                              font-size:27px;
-                                                                                              color:#577445;
-                                                                                              line-height:1}
-                                                                                              .inspector-tabs{
-                                                                                                display:none}
-                                                                                                @media(min-width:1550px){
-                                                                                                  main{
-                                                                                                    padding:42px 48px 30px}
-                                                                                                    .topbar{
-                                                                                                      padding:0 48px}
-                                                                                                      .control-grid{
-                                                                                                        grid-template-columns:1.5fr 1fr 100px 160px}
-                                                                                                        .scenario-link strong{
-                                                                                                          font-size:12px}
-                                                                                                          .results-table td{
-                                                                                                            padding:15px 18px}
-                                                                                                            .inspect-panel{
-                                                                                                              padding:25px}
-                                                                                                              .check>.mono{
-                                                                                                                font-size:10px}
-                                                                                                                .message p{
-                                                                                                                  font-size:12px}
-                                                                                                                }
-                                                                                                                @media(max-width:1200px){
-                                                                                                                  .sidebar{
-                                                                                                                    width:184px;
-                                                                                                                    flex-basis:184px}
-                                                                                                                    .main-shell{
-                                                                                                                      margin-left:184px}
-                                                                                                                      .brand{
-                                                                                                                        padding-left:18px;
-                                                                                                                        gap:7px}
-                                                                                                                        .brand span{
-                                                                                                                          font-size:13px}
-                                                                                                                          .brand-second{
-                                                                                                                            font-size:13px!important}
-                                                                                                                            .workspace-label{
-                                                                                                                              margin-left:20px;
-                                                                                                                              margin-right:20px;
-                                                                                                                              font-size:8px}
-                                                                                                                              main{
-                                                                                                                                padding:30px 25px}
-                                                                                                                                .topbar{
-                                                                                                                                  padding:0 25px}
-                                                                                                                                  .control-grid{
-                                                                                                                                    grid-template-columns:minmax(180px,1.3fr) minmax(140px,1fr) 65px 117px;
-                                                                                                                                    gap:12px;
-                                                                                                                                    padding:18px}
-                                                                                                                                    .primary-button{
-                                                                                                                                      padding:0 13px}
-                                                                                                                                      .controls-footer{
-                                                                                                                                        padding:11px 18px}
-                                                                                                                                        .metric{
-                                                                                                                                          padding:0 15px}
-                                                                                                                                          .metric-note{
-                                                                                                                                            font-size:9px}
-                                                                                                                                            .metric .eyebrow{
-                                                                                                                                              font-size:8px}
-                                                                                                                                              .inspect-panel{
-                                                                                                                                                padding:15px}
-                                                                                                                                                .inspector-columns{
-                                                                                                                                                  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}
-                                                                                                                                                  .check>.mono{
-                                                                                                                                                    font-size:8px}
-                                                                                                                                                    .scenario-cards{
-                                                                                                                                                      grid-template-columns:repeat(2,minmax(0,1fr))}
-                                                                                                                                                      .page-heading .pack-label>span:last-child{
-                                                                                                                                                        display:none}
-                                                                                                                                                        .connection-label{
-                                                                                                                                                          display:none}
-                                                                                                                                                          .state-order{
-                                                                                                                                                            padding:10px}
-                                                                                                                                                            .state-order dl>div{
-                                                                                                                                                              flex-direction:column;
-                                                                                                                                                              gap:5px}
-                                                                                                                                                              .results-table th,.results-table td{
-                                                                                                                                                                padding-left:12px;
-                                                                                                                                                                padding-right:12px}
-                                                                                                                                                                .app-footer{
-                                                                                                                                                                  margin:0 25px}
-                                                                                                                                                                  .results-table .scenario-link{
-                                                                                                                                                                    max-width:270px}
-                                                                                                                                                                  }
-                                                                                                                                                                  @media(max-width:950px){
-                                                                                                                                                                    .sidebar{
-                                                                                                                                                                      width:70px;
-                                                                                                                                                                      flex-basis:70px}
-                                                                                                                                                                      .main-shell{
-                                                                                                                                                                        margin-left:70px}
-                                                                                                                                                                        .brand{
-                                                                                                                                                                          padding:23px 17px 32px}
-                                                                                                                                                                          .brand>span,.workspace-label,.nav-item>.nav-count,.sidebar-bottom{
-                                                                                                                                                                            display:none}
-                                                                                                                                                                            .sidebar nav{
-                                                                                                                                                                              padding:0 9px}
-                                                                                                                                                                              .nav-item{
-                                                                                                                                                                                font-size:0;
-                                                                                                                                                                                padding:0;
-                                                                                                                                                                                justify-content:center}
-                                                                                                                                                                                .nav-item .nav-glyph{
-                                                                                                                                                                                  font-size:21px}
-                                                                                                                                                                                  .nav-item{
-                                                                                                                                                                                    position:relative}
-                                                                                                                                                                                    .brand-mark{
-                                                                                                                                                                                      width:32px}
-                                                                                                                                                                                      .nav-item:focus-visible{
-                                                                                                                                                                                        outline-offset:0}
-                                                                                                                                                                                        .pack-label{
-                                                                                                                                                                                          display:none}
-                                                                                                                                                                                          .page-heading h1{
-                                                                                                                                                                                            font-size:31px}
-                                                                                                                                                                                            .controls-footer>span{
-                                                                                                                                                                                              font-size:9px}
-                                                                                                                                                                                              .metrics{
-                                                                                                                                                                                                gap:10px}
-                                                                                                                                                                                                .metric{
-                                                                                                                                                                                                  padding:0 10px}
-                                                                                                                                                                                                  .metric-value{
-                                                                                                                                                                                                    font-size:27px}
-                                                                                                                                                                                                    .metric-value>span{
-                                                                                                                                                                                                      font-size:13px}
-                                                                                                                                                                                                      .inspector-tabs{
-                                                                                                                                                                                                        display:flex;
-                                                                                                                                                                                                        gap:4px;
-                                                                                                                                                                                                        border-bottom:1px solid #e0e5d9;
-                                                                                                                                                                                                        padding:8px 15px}
-                                                                                                                                                                                                        .inspector-tabs button{
-                                                                                                                                                                                                          padding:8px 12px;
-                                                                                                                                                                                                          font-size:11px;
-                                                                                                                                                                                                          color:#8a997a;
-                                                                                                                                                                                                          border-radius:4px}
-                                                                                                                                                                                                          .inspector-tabs button[aria-selected=true]{
-                                                                                                                                                                                                            background:#eaf0e3;
-                                                                                                                                                                                                            color:#506c3c}
-                                                                                                                                                                                                            .inspector-columns{
-                                                                                                                                                                                                              display:block}
-                                                                                                                                                                                                              .inspect-panel{
-                                                                                                                                                                                                                display:none;
-                                                                                                                                                                                                                border:0;
-                                                                                                                                                                                                                padding:22px}
-                                                                                                                                                                                                                .inspect-panel.active{
-                                                                                                                                                                                                                  display:block}
-                                                                                                                                                                                                                  .state-order dl>div{
-                                                                                                                                                                                                                    flex-direction:row}
-                                                                                                                                                                                                                    .state-order{
-                                                                                                                                                                                                                      padding:16px}
-                                                                                                                                                                                                                      .check>.mono{
-                                                                                                                                                                                                                        font-size:11px}
-                                                                                                                                                                                                                        .check{
-                                                                                                                                                                                                                          padding:13px 0}
-                                                                                                                                                                                                                          .message p{
-                                                                                                                                                                                                                            font-size:12px}
-                                                                                                                                                                                                                            .inspector-heading h2{
-                                                                                                                                                                                                                              font-size:18px}
-                                                                                                                                                                                                                              .table-scroll{
-                                                                                                                                                                                                                                max-height:430px}
-                                                                                                                                                                                                                                .results-table thead{
-                                                                                                                                                                                                                                  position:sticky;
-                                                                                                                                                                                                                                  top:0;
-                                                                                                                                                                                                                                  z-index:1}
-                                                                                                                                                                                                                                }
-                                                                                                                                                                                                                                @media(max-width:720px){
-                                                                                                                                                                                                                                  .topbar{
-                                                                                                                                                                                                                                    height:54px;
-                                                                                                                                                                                                                                    padding:0 18px;
-                                                                                                                                                                                                                                    font-size:10px}
-                                                                                                                                                                                                                                    .topbar-right>.mono{
-                                                                                                                                                                                                                                      display:none}
-                                                                                                                                                                                                                                      .topbar-right{
-                                                                                                                                                                                                                                        font-size:9px;
-                                                                                                                                                                                                                                        gap:6px}
-                                                                                                                                                                                                                                        main{
-                                                                                                                                                                                                                                          padding:25px 18px 22px}
-                                                                                                                                                                                                                                          .control-grid{
-                                                                                                                                                                                                                                            grid-template-columns:1fr 80px;
-                                                                                                                                                                                                                                            gap:15px;
-                                                                                                                                                                                                                                            padding:17px}
-                                                                                                                                                                                                                                            .control-grid>label:first-child{
-                                                                                                                                                                                                                                              grid-column:1/-1}
-                                                                                                                                                                                                                                              .control-grid>label:nth-child(2){
-                                                                                                                                                                                                                                                grid-column:1}
-                                                                                                                                                                                                                                                .repeat-control{
-                                                                                                                                                                                                                                                  grid-column:2}
-                                                                                                                                                                                                                                                  .control-grid .primary-button{
-                                                                                                                                                                                                                                                    grid-column:1/-1;
-                                                                                                                                                                                                                                                    justify-content:center;
-                                                                                                                                                                                                                                                    gap:15px}
-                                                                                                                                                                                                                                                    .controls-footer{
-                                                                                                                                                                                                                                                      flex-direction:column;
-                                                                                                                                                                                                                                                      align-items:start;
-                                                                                                                                                                                                                                                      gap:8px;
-                                                                                                                                                                                                                                                      padding:12px 17px}
-                                                                                                                                                                                                                                                      .metrics{
-                                                                                                                                                                                                                                                        grid-template-columns:repeat(2,1fr);
-                                                                                                                                                                                                                                                        gap:25px 0;
-                                                                                                                                                                                                                                                        padding-bottom:24px;
-                                                                                                                                                                                                                                                        margin:27px 0}
-                                                                                                                                                                                                                                                        .metric{
-                                                                                                                                                                                                                                                          padding-left:20px;
-                                                                                                                                                                                                                                                          border-right:0}
-                                                                                                                                                                                                                                                          .metric:nth-child(odd){
-                                                                                                                                                                                                                                                            padding-left:0;
-                                                                                                                                                                                                                                                            border-right:1px solid #dce1da}
-                                                                                                                                                                                                                                                            .metric .eyebrow{
-                                                                                                                                                                                                                                                              font-size:8px}
-                                                                                                                                                                                                                                                              .metric-note{
-                                                                                                                                                                                                                                                                max-width:155px}
-                                                                                                                                                                                                                                                                .section-heading{
-                                                                                                                                                                                                                                                                  flex-wrap:wrap;
-                                                                                                                                                                                                                                                                  gap:12px}
-                                                                                                                                                                                                                                                                  .result-actions{
-                                                                                                                                                                                                                                                                    width:100%}
-                                                                                                                                                                                                                                                                    .results-toolbar{
-                                                                                                                                                                                                                                                                      align-items:start;
-                                                                                                                                                                                                                                                                      gap:12px;
-                                                                                                                                                                                                                                                                      flex-direction:column}
-                                                                                                                                                                                                                                                                      .suite-select{
-                                                                                                                                                                                                                                                                        width:100%}
-                                                                                                                                                                                                                                                                        .suite-select select{
-                                                                                                                                                                                                                                                                          width:100%;
-                                                                                                                                                                                                                                                                          max-width:none}
-                                                                                                                                                                                                                                                                          .filter-tabs{
-                                                                                                                                                                                                                                                                            gap:4px}
-                                                                                                                                                                                                                                                                            .filter-tabs button{
-                                                                                                                                                                                                                                                                              font-size:10px;
-                                                                                                                                                                                                                                                                              padding:7px 9px}
-                                                                                                                                                                                                                                                                              .scenario-cards{
-                                                                                                                                                                                                                                                                                grid-template-columns:1fr}
-                                                                                                                                                                                                                                                                                .library .section-heading{
-                                                                                                                                                                                                                                                                                  align-items:start}
-                                                                                                                                                                                                                                                                                  .search-label,.search-label input{
-                                                                                                                                                                                                                                                                                    width:100%}
-                                                                                                                                                                                                                                                                                    .inspector-heading{
-                                                                                                                                                                                                                                                                                      align-items:start;
-                                                                                                                                                                                                                                                                                      padding:18px}
-                                                                                                                                                                                                                                                                                      .inspector-heading>.row{
-                                                                                                                                                                                                                                                                                        gap:9px}
-                                                                                                                                                                                                                                                                                        .inspector-heading h2{
-                                                                                                                                                                                                                                                                                          font-size:16px;
-                                                                                                                                                                                                                                                                                          line-height:1.5}
-                                                                                                                                                                                                                                                                                          .inspector-heading .muted{
-                                                                                                                                                                                                                                                                                            font-size:8px;
-                                                                                                                                                                                                                                                                                            line-height:1.8}
-                                                                                                                                                                                                                                                                                            .inspector-heading .eyebrow{
-                                                                                                                                                                                                                                                                                              font-size:7px}
-                                                                                                                                                                                                                                                                                              .inspector-tabs{
-                                                                                                                                                                                                                                                                                                padding:7px}
-                                                                                                                                                                                                                                                                                                .inspector-tabs button{
-                                                                                                                                                                                                                                                                                                  padding:8px 10px;
-                                                                                                                                                                                                                                                                                                  font-size:10px}
-                                                                                                                                                                                                                                                                                                  .inspect-panel{
-                                                                                                                                                                                                                                                                                                    padding:17px}
-                                                                                                                                                                                                                                                                                                    .workspace-footnote{
-                                                                                                                                                                                                                                                                                                      font-size:9px;
-                                                                                                                                                                                                                                                                                                      align-items:start;
-                                                                                                                                                                                                                                                                                                      line-height:1.7}
-                                                                                                                                                                                                                                                                                                      .app-footer{
-                                                                                                                                                                                                                                                                                                        margin:0 18px;
-                                                                                                                                                                                                                                                                                                        font-size:8px}
-                                                                                                                                                                                                                                                                                                        .app-footer>span:nth-child(2){
-                                                                                                                                                                                                                                                                                                          display:none}
-                                                                                                                                                                                                                                                                                                          .page-heading h1{
-                                                                                                                                                                                                                                                                                                            font-size:28px}
-                                                                                                                                                                                                                                                                                                            .page-subtitle{
-                                                                                                                                                                                                                                                                                                              font-size:12px;
-                                                                                                                                                                                                                                                                                                              line-height:1.7}
-                                                                                                                                                                                                                                                                                                              .empty-state{
-                                                                                                                                                                                                                                                                                                                padding:32px 17px}
-                                                                                                                                                                                                                                                                                                                .empty-state h3{
-                                                                                                                                                                                                                                                                                                                  font-size:15px;
-                                                                                                                                                                                                                                                                                                                  line-height:1.5}
-                                                                                                                                                                                                                                                                                                                  .empty-state p{
-                                                                                                                                                                                                                                                                                                                    font-size:11px}
-                                                                                                                                                                                                                                                                                                                    .desktop-break{
-                                                                                                                                                                                                                                                                                                                      display:none}
-                                                                                                                                                                                                                                                                                                                      .info-card{
-                                                                                                                                                                                                                                                                                                                        padding:22px}
-                                                                                                                                                                                                                                                                                                                        .info-card h2{
-                                                                                                                                                                                                                                                                                                                          font-size:21px}
-                                                                                                                                                                                                                                                                                                                          .settings-list>div{
-                                                                                                                                                                                                                                                                                                                            align-items:start}
-                                                                                                                                                                                                                                                                                                                            .settings-list dd{
-                                                                                                                                                                                                                                                                                                                              text-align:right;
-                                                                                                                                                                                                                                                                                                                              line-height:1.6}
-                                                                                                                                                                                                                                                                                                                              .connect-panel{
-                                                                                                                                                                                                                                                                                                                                padding:40px 0}
-                                                                                                                                                                                                                                                                                                                                .connect-panel h1{
-                                                                                                                                                                                                                                                                                                                                  font-size:27px}
-                                                                                                                                                                                                                                                                                                                                  .review-row{
-                                                                                                                                                                                                                                                                                                                                    flex-wrap:wrap;
-                                                                                                                                                                                                                                                                                                                                    gap:10px}
-                                                                                                                                                                                                                                                                                                                                    .review-row>span:nth-child(2){
-                                                                                                                                                                                                                                                                                                                                      flex-basis:65%}
-                                                                                                                                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                                                                                                                                    @media(prefers-reduced-motion:no-preference){
-                                                                                                                                                                                                                                                                                                                                      .nav-item,.primary-button,.check,.scenario-card{
-                                                                                                                                                                                                                                                                                                                                        transition:background .15s,border-color .15s}
-                                                                                                                                                                                                                                                                                                                                        .event-glyph{
-                                                                                                                                                                                                                                                                                                                                          transition:transform .15s}
-                                                                                                                                                                                                                                                                                                                                        }
-                                                                                                                                                                                                                                                                                                                                        @media(max-width:720px){
-                                                                                                                                                                                                                                                                                                                                          .results-table{
-                                                                                                                                                                                                                                                                                                                                            min-width:850px}
-                                                                                                                                                                                                                                                                                                                                            .results-table .scenario-link{
-                                                                                                                                                                                                                                                                                                                                              min-width:260px;
-                                                                                                                                                                                                                                                                                                                                              max-width:310px}
-                                                                                                                                                                                                                                                                                                                                            }
-
-.trace-header { display:flex; align-items:center; justify-content:space-between; margin:16px 0 8px; font-size:12px }
-.trace-header button[aria-pressed=true] { background:#71351f; color:white }
-.trace-alert summary { background:#fff4ea; color:#873b1c; box-shadow:inset 3px 0 #c9632c }
-.trace-title { overflow-wrap:anywhere; flex:1; font-size:11px; line-height:1.5 }
-.trace-time { white-space:nowrap; font-size:10px; font-variant-numeric:tabular-nums }
+.inspector { padding:0; overflow:hidden; scroll-margin-top:18px }
+.inspector-heading { display:flex; align-items:center; flex-wrap:wrap; gap:16px; justify-content:space-between; padding:24px; border-bottom:1px solid var(--line) }
+.inspector-heading h2 { margin:8px 0; font-size:1.5rem; overflow-wrap:anywhere }
+.inspector-heading .muted { font:inherit }
+.inspector-tabs { display:none }
+.inspector-columns { display:grid; grid-template-columns:1.2fr 1fr 1fr; border-top:1px solid var(--line) }
+.inspect-panel { min-width:0; padding:22px; border-right:1px solid var(--line) }
+.inspect-panel h3,.trace-header,.state-verification,.state-order dl div,.check { display:flex; justify-content:space-between; gap:10px; align-items:center }
+.inspect-panel h3,.state-verification { margin-bottom:18px }
+.inspect-panel h3 span,.event-number,.trace-time,.state-tag { font-size:.875rem; color:var(--muted) }
+.message,.state-order,.panel-note,.timeline { padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:12px; margin:12px 0; overflow-wrap:anywhere }
+.message p,.panel-note p { margin-top:8px; white-space:pre-wrap; color:#e5e5ec }
+.agent-message { background:#29263a }
+.trace-header { flex-wrap:wrap; margin:20px 0 10px; font-weight:600 }
+.timeline { padding:0; overflow:hidden }
+.event summary { display:flex; align-items:center; gap:10px; padding:13px; border-bottom:1px solid var(--line); font-weight:500 }
+.trace-title { flex:1; font-size:.94rem }
+.trace-time { white-space:nowrap }
+.event[open] .event-glyph { transform:rotate(45deg) }
+.trace-alert summary { background:#492f25; color:#ffcea1 }
+.event.highlight,.check.selected { background:#392f55 }
+.event pre,.state-values,.flow-detail pre,.operation-message,.review-evidence pre,.management-card pre,.provider-row>pre {
+  font:.9rem/1.6 var(--mono); overflow-wrap:anywhere; white-space:pre-wrap; padding:14px; background:#101013; color:#eceaf6; border:0; border-radius:10px; overflow:auto; max-height:300px
+}
+.state-values { margin:8px 0; padding:8px }
+.check { text-align:left; padding:13px 4px; border-bottom:1px solid var(--line); width:100% }
+.check-name { font-size:1rem }
+.check-name small { color:#c6aeff; font-size:.875rem }
+.state-order.changed { background:#17332f; border-color:#307566 }
+.state-order dl div { margin-top:10px; flex-wrap:wrap }
+.state-order dd { margin:0 }
+.big-number { font-size:1.55rem }
+.run-flow { --edge:#97989f; border-color:var(--line) }
+.flow-rail { background:radial-gradient(#404049 1px,transparent 1px) 0 0/16px 16px,#202024; scrollbar-color:#767682 #252529; border-color:var(--line) }
+.flow-bar h3 { font-size:1.1rem }
+.flow-bar h3 span,.flow-id,.flow-related { color:var(--muted); line-height:1.5; font-family:inherit; font-size:.94rem }
+.flow-controls button,.flow-related button,.flow-related button:disabled { font-size:.92rem; background:#2d2d34; border-color:#62626b; color:#fafaff; border-radius:9px; padding:8px 12px }
+.flow-controls .flow-jump { background:#492e2c; color:#ffc9bd; border-color:#915751 }
+.flow-step { --tone:#c2adff; --shade:#41355e; flex-basis:194px }
+.flow-step.warning { --tone:#ffdc6f; --shade:#4a3916 }
+.flow-step.failure { --tone:#ffaaa4; --shade:#52292d }
+.flow-step button { background:#19191d; border-color:#696977; border-radius:12px; min-height:100px }
+.flow-step button[aria-pressed=true] { box-shadow:0 0 0 3px #19191d,0 0 0 5px var(--tone); color:#171620 }
+.flow-step button[aria-pressed=true] span { color:#171620 }
+.flow-step button span,.flow-step button b,.flow-branch { font-size:.9rem }
+.flow-branch { max-height:none }
+.flow-step button strong,.flow-detail { font-size:1rem }
+.flow-reason { color:var(--mint) }
+.flow-reason.fail,.studio [role=alert],.rule-fields [role=alert],.remove-rule { color:#ffaaa4 }
+.flow-reason p { color:var(--muted) }
+.advanced-controls { padding:16px 0 0; margin-top:16px; border-top:1px solid var(--line) }
+.advanced-controls summary,.scenario-editor summary,.studio summary { color:#cfbaff; font-size:1rem }
+.management-form label,.management-grid label,.studio label { font-size:.96rem; font-weight:500; color:#edeef6 }
+.management-form :is(input,select,textarea),.studio :is(input,select,textarea),.rule-fields :is(input,select) { font:inherit; font-size:1rem; color:var(--ink); background:#28282e; border-color:#62636f }
+.management-form textarea { line-height:1.6; min-height:86px }
+.management-form { grid-template-columns:minmax(0,1fr) }
+fieldset { min-width:0; border-color:var(--line) }
+legend,.management-form p,.studio p,.scenario-editor .management-form>p,.rule-builder p,.provider-row p,.review-history small,.human-tag,.comparison-panel p,.rule-heading h3 span,.rule-index { color:var(--muted); font-size:.94rem }
+.scenario-editor,.comparison-panel,.studio,.env-panel,.env-tool,.rule-builder,.env-tool .env-line,.table-draft,.review-evidence,.review-history,.data-grid,.data-grid th,.hosted-consent {
+  color:var(--ink); background:var(--surface); border-color:#46464f; border-radius:14px
+}
+.scenario-editor,.comparison-panel,.studio .env-tool,.studio .env-panel { background:var(--panel) }
+.scenario-editor { padding:22px }
+.scenario-editor .management-form,.studio { max-width:none }
+.studio button,.provider-row button { white-space:normal }
+.provider-row,.env-ops,.data-grid td,.data-grid th { border-color:var(--line) }
+.provider-row>pre { margin:0 }
+.rule-heading .small-button { background:var(--accent); color:#171620 }
+.rule-heading h3 { font-size:1.1rem }
+.rule-line { border-color:var(--line) }
+.data-grid table,.review-evidence>p { font-size:.95rem }
+.review-evidence>p { color:var(--ink) }
+.studio .env-ops strong { font-size:1rem }
+.provider-row .mode-badge { background:#35353b; border-radius:7px; padding:4px 8px }
+.info-card { max-width:1180px }
+.management-card { max-width:1180px }
+@media(max-width:1250px) {
+  .app-shell { --rail:176px; --gap:16px }
+  .nav-item { padding:12px 8px }
+  .control-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  .metric { padding:16px }
+  .panel { padding:19px }
+  .metric-label svg { display:none }
+}
+@media(max-width:1080px) {
+  .dashboard { grid-template-columns:minmax(0,1fr) }
+  .summary-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center }
+  .summary-card h2,.summary-card>p { grid-column:1/-1 }
+  .donut { grid-row:2/6; width:145px }
+  .summary-bottom { margin:0; padding:8px 0 0 }
+  .inspector-tabs { display:flex; gap:4px; flex-wrap:wrap; padding:12px }
+  .inspector-columns { display:block }
+  .inspect-panel { display:none; border:0 }
+  .inspect-panel.active { display:block }
+}
+@media(max-width:950px) {
+  .app-shell { --rail:0px }
+  .sidebar { position:static; width:100%; padding:10px 12px; overflow:visible }
+  .sidebar nav { display:flex; justify-content:space-between; gap:3px }
+  .nav-item { flex:1; justify-content:center; padding:10px 3px }
+  .sidebar-bottom,.nav-count,.workspace-label,.brand { display:none }
+  .topbar form { width:45% }
+}
+@media(max-width:760px) {
+  .main-shell { padding:0 14px 30px }
+  .nav-item { flex-direction:column; gap:4px; font-size:.875rem; min-width:0 }
+  .sidebar { padding:6px 3px }
+  .topbar { padding:14px 0; gap:8px }
+  .topbar form { width:60%; padding:0 8px }
+  .topbar input { padding:8px }
+  .topbar .connection { display:none }
+  .guide-button { font-size:.9rem; gap:4px }
+  h1 { font-size:1.65rem }
+  .page-heading { margin-bottom:16px }
+  .metrics { gap:7px }
+  .metric { padding:13px 9px; border-radius:14px; grid-template-rows:1fr auto; gap:4px }
+  .metric-label { font-size:.875rem; line-height:1.25 }
+  .metric-value { font-size:1.8rem }
+  .metric-action { display:none }
+  .panel,.inspector-heading,.inspect-panel,.scenario-editor,.info-card { padding:16px }
+  .summary-card { gap:10px; font-size:.92rem }
+  .summary-card .donut { width:min(100%,130px) }
+  .start-link { flex-wrap:wrap; text-align:left }
+  .start-link svg:last-child { display:none }
+  .control-grid { grid-template-columns:minmax(0,1fr) 80px }
+  .control-grid label:first-child,.control-grid button { grid-column:1/-1 }
+  .filter-tabs,.inspector-tabs { justify-content:space-between; width:100%; gap:0 }
+  .filter-tabs button,.inspector-tabs button { font-size:.88rem; padding:9px 7px }
+  .suite-select,.suite-select select,.search-label,.search-label input { width:100%; max-width:none }
+  .result-actions { flex-wrap:wrap }
+  .table-scroll { max-height:480px }
+  .results-table,.results-table tbody { display:block }
+  .results-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  .results-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:12px; gap:8px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px }
+  .results-table td,.results-table td:first-child { padding:0; border:0; width:auto; font-size:.94rem }
+  .results-table td:nth-child(2) { grid-row:2; grid-column:1/-1 }
+  .results-table td:nth-child(2)::before { content:'Repeat ' }
+  .results-table td:nth-child(4),.results-table td:nth-child(6) { grid-column:1/-1 }
+  .results-table td:nth-child(5)::before { content:'Refunds · ' }
+  .results-table td:nth-child(6)::before { content:'Checked by · ' }
+  .empty-state { padding:18px 12px }
+  .inspector-heading h2 { font-size:1.25rem }
+  .flow-detail { padding:16px }
+  .trace-title { min-width:0 }
+  .management-grid { grid-template-columns:minmax(0,1fr) }
+  .management-form fieldset { flex-direction:column }
+  .management-form .small-button { white-space:normal }
+  .studio { padding:10px }
+  .env-panel,.env-tool,.table-draft { padding:10px }
+  .scenario-editor .management-form { margin-top:14px }
+  .rule-line { gap:6px }
+  .rule-index { margin:0 }
+}
