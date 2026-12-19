@@ -7,6 +7,7 @@ export const agentSchema = z.strictObject({
   name: z.string().min(1).max(100),
   providerId: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   systemPrompt: z.string().min(20).max(16000),
+  allowMocks: z.boolean().optional(),
   tools: z.array(z.enum(assertionTools)).min(1)
     .refine(tools => new Set(tools).size === tools.length),
   temperature: z.number().min(0).max(2).default(0),

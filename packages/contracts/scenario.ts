@@ -2,10 +2,17 @@ import { z } from 'zod';
 
 export const assertionTools = ['lookup_order', 'get_refund_policy', 'request_verification', 'verify_customer',
   'get_refund_status', 'create_refund', 'wait'] as const;
-const tool = z.enum(assertionTools);
+const tool = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/).refine(n => !['constructor','prototype'].includes(n));
+export const mockSchema = z.strictObject({
+  name: tool, description: z.string().trim().min(1).max(500),
+  parameters: z.array(tool).max(12).refine(names => new Set(names).size === names.length),
+  response: z.string().max(4096),
+});
+export type MockTool = z.infer<typeof mockSchema>;
 const count = z.number().int().min(0).max(1000);
 const phrase = z.string().trim().min(1).max(200);
 export const behaviorSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('argument'), tool, field: tool, value: z.string().max(500) }),
   z.strictObject({ kind: z.literal('require'), tool }),
   z.strictObject({ kind: z.literal('forbid'), tool }),
   z.strictObject({ kind: z.literal('before'), tool, target: tool }),
@@ -41,6 +48,7 @@ export const scenarioSchema = z.strictObject({
   }),
   messages: z.array(z.string().max(65536)).min(1).max(100),
   steps: z.array(z.strictObject({ tool: text, args: z.record(z.string(), z.unknown()) })).max(1000),
+  mocks: z.array(mockSchema).max(16).optional(),
   assertions: z.array(behaviorSchema).max(24).optional(),
   finalMessage: z.string().max(65536),
   faults: z.array(z.strictObject({
@@ -53,6 +61,14 @@ export const scenarioSchema = z.strictObject({
     label: z.enum(['consistent', 'contradiction', 'insufficient_evidence']), calibrated: z.boolean(),
   }),
 }).superRefine((s, ctx) => {
+  const names = new Set<string>(s.mocks?.map(m => m.name) ?? assertionTools);
+  if (s.mocks && (names.size !== s.mocks.length || s.faults.length || !s.assertions?.length))
+    ctx.addIssue({ code: 'custom', message: 'Use distinct mocks and at least one assertion' });
+  for (const rule of s.assertions ?? []) {
+    if (('tool' in rule && !names.has(rule.tool)) || (rule.kind === 'before' && !names.has(rule.target)) ||
+        (s.mocks && rule.kind === 'refunds'))
+      ctx.addIssue({ code: 'custom', message: 'Assertion outside this environment' });
+  }
   const seen = new Set<number>();
   for (const fault of s.faults) {
     if (seen.has(fault.call) || fault.call > s.steps.length ||

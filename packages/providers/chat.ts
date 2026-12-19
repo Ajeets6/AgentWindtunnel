@@ -46,14 +46,18 @@ export class ChatAgent {
     const messages = [...initial, ...context.history];
     if (JSON.stringify(messages).length > this.config.contextLimit * 3) throw new Error('Agent context exceeds conservative bound');
     const responses = this.config.protocol === 'openai-responses';
-    const availableTools = tools.filter(tool => !this.profile || this.profile.tools.includes(tool.function.name as AgentProfile['tools'][number]));
+    const availableTools = context.scenario.mocks ? context.scenario.mocks.map(mock => ({
+      type: 'function', function: { name: mock.name, description: mock.description, strict: true,
+        parameters: { type: 'object', additionalProperties: false, required: mock.parameters,
+          properties: Object.fromEntries(mock.parameters.map(key => [key, { type: 'string' }])) } },
+    })) : tools.filter(tool => !this.profile || this.profile.tools.includes(tool.function.name as AgentProfile['tools'][number]));
     const maxOutput = this.profile?.maxOutputTokens ?? 512;
     const input = [...initial, ...(context.responseItems ?? [])];
     const body = responses ? { model: this.config.model, input, tools: availableTools.map(t => ({ type: 'function', ...t.function })),
       ...(this.profile?.reasoningEffort ? { reasoning: { effort: this.profile.reasoningEffort } } : {}),
       max_output_tokens: maxOutput, store: false, parallel_tool_calls: false } : { model: this.config.model, messages,
       ...(this.config.protocol === 'ollama' ? { reasoning_effort: this.profile?.reasoningEffort ?? 'none' } : {}),
-      tools: availableTools, tool_choice: 'auto', max_tokens: maxOutput, temperature: this.profile?.temperature ?? 0, stream: false };
+      ...(availableTools.length ? { tools: availableTools, tool_choice: 'auto' } : {}), max_tokens: maxOutput, temperature: this.profile?.temperature ?? 0, stream: false };
     const raw = z.record(z.string(), z.unknown()).parse(await this.send({ url: this.config.baseUrl + (responses ? '/v1/responses' : '/v1/chat/completions'), body, signal: context.signal }));
     if (this.config.networkMode === 'hybrid' && raw.model !== this.config.modelRevision) throw new Error('Hosted model revision mismatch');
     const usage = responses ? z.object({ input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() }).parse(raw.usage) : (() => {

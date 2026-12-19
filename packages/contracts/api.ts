@@ -19,7 +19,7 @@ export type Suite = {
 };
 export type SuiteEvent = { id: number; type: 'progress'; data: { status: Suite['status']; completed: number; total: number; executionId?: string } };
 export type ExecutionView = Suite['executions'][number] & {
-  title: string; result?: RunResult; before: Scenario['initial'];
+  sandbox?: boolean; title: string; result?: RunResult; before: Scenario['initial'];
   after: { now: string; verified: boolean; orders: Scenario['initial']['orders'] };
   events: Event[]; checks: Check[]; messages: string[]; finalMessage: string;
   reviews?: Review[]; adjudicatedStatus?: RunResult['status'];

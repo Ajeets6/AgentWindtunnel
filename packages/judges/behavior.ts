@@ -17,6 +17,15 @@ export function evaluateBehavior(rules: Behavior[], events: Event[], completed: 
         sequence: at?.sequence ?? end };
     };
     switch (rule.kind) {
+      case 'argument': {
+        const matches = calls.filter(e => toolOf(e) === rule.tool);
+        const bad = matches.find(e => {
+          const args = (e.data as { args: Record<string, unknown> }).args;
+          return !Object.hasOwn(args, rule.field) || String(args[rule.field]) !== rule.value;
+        });
+        return check(rule.tool + '.' + rule.field + ' = ' + rule.value, !!matches.length && !bad,
+          bad ? 'Argument was missing or different.' : matches.length ? 'All calls matched.' : 'Required call missing.', bad);
+      }
       case 'require': {
         const found = calls.find(e => toolOf(e) === rule.tool);
         return check('Call ' + name(rule.tool), !!found, found ? 'Tool called.' : 'Run ended without this call.', found);
