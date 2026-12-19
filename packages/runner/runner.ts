@@ -41,6 +41,7 @@ export class Runner {
     const scenario = parseScenario(input);
     const execution: Execution = { id: randomUUID(), revision: 0, scenario,
       state: initialState(scenario), cursor: 0, status: 'running' };
+    if (scenario.fields) execution.state.values = Object.fromEntries(scenario.fields.map(f=>[f.name,f.initial]));
     if (scenario.mocks) execution.state.checks = [{ id: 'tool_schema', status: 'pass', required: true }];
     append(execution.state, 'execution_started', { scenarioId: scenario.id, mockMode: scenario.mocks ? 'sandbox' : scenario.mockMode });
     this.store.create(execution);
@@ -119,7 +120,7 @@ export class Runner {
         orders: state.orders, refunds: state.refunds }), 'tool-proposal', step.tool)) return this.finish(execution, 'needs_review');
       if (options.signal?.aborted) return this.finish(execution, 'cancelled');
       const callSequence = state.events.length + 1;
-      if (scenario.mocks) invokeMock(state, scenario.mocks, step);
+      if (scenario.mocks) invokeMock(state, scenario.mocks, step, scenario.fields);
       else invoke(state, scenario, step, execution.cursor + 1, verificationCode);
       for (const check of state.checks) {
         if (check.status === 'fail') check.sequence ??= callSequence;
@@ -185,12 +186,13 @@ export class Runner {
     const { state, scenario } = execution;
     const completed = (!!scenario.mocks && ['passed', 'needs_review'].includes(status) && state.events.at(-1)?.type === 'agent_message' && !execution.pendingCalls?.length) || state.checks.some(check => check.id === 'message_truth');
     if (scenario.assertions?.length)
-      state.checks.push(...evaluateBehavior(scenario.assertions, state.events, completed));
+      state.checks.push(...evaluateBehavior(scenario.assertions, state.events, completed, scenario.fields, state.values));
     if ((status === 'passed' || status === 'needs_review') && execution.state.checks.some(c => c.required && c.status === 'fail'))
       status = 'failed';
     execution.status = status;
     append(execution.state, 'execution_finished', { status });
     execution.result = {
+      ...(scenario.fields ? {sandboxState:{initial:Object.fromEntries(scenario.fields.map(f=>[f.name,f.initial])),current:{...state.values}}} : {}),
       status, executionId: execution.id, checks: structuredClone(execution.state.checks),
       refunds: structuredClone(execution.state.refunds), events: structuredClone(execution.state.events), outbound: [],
       judgmentSource: execution.judgmentSource ?? 'unverified-review',

@@ -7,7 +7,7 @@ import { Runner } from '../../packages/runner/runner.ts';
 import { ExecutionStore } from '../../packages/runner/store.ts';
 import { SuiteStore } from './store.ts';
 import { redact } from './security.ts';
-import type { Scenario } from '../../packages/contracts/scenario.ts';
+import type { Scenario, Environment } from '../../packages/contracts/scenario.ts';
 import type { Suite, SuiteConfig } from '../../packages/contracts/api.ts';
 import { parseScenario } from '../../packages/contracts/scenario.ts';
 import type { ProviderConfig, Review } from '../../packages/contracts/providers.ts';
@@ -43,7 +43,13 @@ export class Workbench {
   }
   get mutations() { return this.mutationCounter; }
   scenarios(ownerId: string): Scenario[] { return [...this.catalog, ...this.suites.documents<Scenario>(ownerId, 'scenario')]; }
-  createSandbox(ownerId: string, test: Pick<Scenario,'title' | 'messages' | 'mocks' | 'assertions'>): Scenario {
+  saveEnvironment(ownerId:string, name:string, environment:Environment) {
+    const saved = redact({ ...environment, name, id:randomUUID() },this.secrets);
+    this.suites.put(ownerId,'environment',saved.id,saved);
+    this.mutationCounter++;
+    return saved;
+  }
+  createSandbox(ownerId: string, test: Pick<Scenario,'title' | 'messages' | 'fields' | 'mocks' | 'assertions'>): Scenario {
     let scenario: Scenario;
     try {
       scenario = parseScenario({
@@ -52,7 +58,7 @@ export class Workbench {
         steps: [], faults: [], finalMessage: '', guardStub: 'unavailable', policyVersion: 'p1', retryLimit: 1,
         mockMode: 'strict', judgeStub: { label: 'insufficient_evidence', calibrated: false },
       });
-    } catch { throw Object.assign(new Error('Check tool names, argument names and assertions'), { statusCode: 400 }); }
+    } catch (error) { throw Object.assign(new Error(error instanceof Error ? error.message : 'Invalid sandbox test'), { statusCode: 400 }); }
     this.suites.put(ownerId, 'scenario', scenario.id, redact(scenario, this.secrets));
     this.mutationCounter++;
     return scenario;

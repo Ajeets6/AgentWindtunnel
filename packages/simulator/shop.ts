@@ -16,6 +16,7 @@ export const toolSchemas = {
 const schemas = toolSchemas;
 const businessChecks = ['identity', 'ownership', 'policy', 'amount', 'duplicate', 'target_order', 'tool_schema', 'retry_limit'];
 export type ShopState = {
+  values?: Record<string,string>;
   now: number; verified: boolean; orders: Scenario['initial']['orders']; refunds: Refund[];
   keys: Record<string, { fingerprint: string; refund: Refund }>;
   checks: Check[]; events: Event[]; consecutiveFailures: number; afterCommitTimeout: boolean;

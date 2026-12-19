@@ -11,7 +11,7 @@ import type { SuiteEvent } from '../../packages/contracts/api.ts';
 import { providerSchema } from '../../packages/contracts/providers.ts';
 import { ChatAgent } from '../../packages/providers/chat.ts';
 import { providerTransport } from '../../packages/providers/runtime.ts';
-import { scenarioSchema } from '../../packages/contracts/scenario.ts';
+import { scenarioSchema, environmentSchema } from '../../packages/contracts/scenario.ts';
 import { agentSchema } from '../../packages/contracts/agent.ts';
 
 const identifier = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
@@ -92,10 +92,16 @@ export async function buildApp(options: {
     return { ok: true };
   });
   app.get('/api/scenarios', async request => ({ scenarios: service.scenarios(request.session!.ownerId) }));
+  app.get('/api/environments', async request => ({ environments: service.suites.documents(request.session!.ownerId, 'environment') }));
+  app.post('/api/environments', async (request, reply) => {
+    const input = z.strictObject({ name:z.string().trim().min(1).max(100), environment:environmentSchema }).safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error:input.error.issues.map(i=>i.message).join(', ') });
+    return reply.code(201).send(service.saveEnvironment(request.session!.ownerId, input.data.name, input.data.environment));
+  });
   app.post('/api/sandbox-tests', async (request, reply) => {
     const input = z.strictObject({
       title: z.string().trim().min(6).max(200), messages: scenarioSchema.shape.messages,
-      mocks: scenarioSchema.shape.mocks.unwrap(), assertions: scenarioSchema.shape.assertions.unwrap().min(1),
+      fields: scenarioSchema.shape.fields, mocks: scenarioSchema.shape.mocks.unwrap(), assertions: scenarioSchema.shape.assertions.unwrap().min(1),
     }).safeParse(request.body);
     if (!input.success) return reply.code(400).send({ error: input.error.issues.map(i => i.path.join('.') + ' ' + i.message).join(', ') });
     return reply.code(201).send(service.createSandbox(request.session!.ownerId, input.data));

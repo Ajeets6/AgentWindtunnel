@@ -1,7 +1,7 @@
-import type { Behavior, Check, Event } from '../contracts/scenario.ts';
+import type { Behavior, Check, Event, StateAccess, StateField, StateValues } from '../contracts/scenario.ts';
 
 /** Evaluate recorded evidence only. Never put reviewer expectations in a model prompt. */
-export function evaluateBehavior(rules: Behavior[], events: Event[], completed: boolean): Check[] {
+export function evaluateBehavior(rules: Behavior[], events: Event[], completed: boolean, fields: StateField[] = [], values: StateValues = {}): Check[] {
   const calls = events.filter(e => e.type === 'tool_called');
   const commits = events.filter(e => e.type === 'refund_committed');
   const reply = completed ? events.findLast(e => e.type === 'agent_message') : undefined;
@@ -17,6 +17,15 @@ export function evaluateBehavior(rules: Behavior[], events: Event[], completed: 
         sequence: at?.sequence ?? end };
     };
     switch (rule.kind) {
+      case 'state': {
+        const writes = events.filter(e=>e.type==='state_written' && (e.data as StateAccess).field===rule.field);
+        if (rule.test === 'untouched')
+          return check('Never write ' + rule.field, !writes.length, writes.length + ' writes recorded.', writes[0]);
+        const expected = rule.test === 'unchanged' ? fields.find(f=>f.name===rule.field)!.initial : rule.value;
+        const actual = values[rule.field];
+        return check('Final ' + rule.field + ' = ' + JSON.stringify(expected), actual === expected,
+          'Observed ' + JSON.stringify(actual) + ' after ' + writes.length + ' writes.', completed ? writes.at(-1) : undefined);
+      }
       case 'argument': {
         const matches = calls.filter(e => toolOf(e) === rule.tool);
         const bad = matches.find(e => {

@@ -3,15 +3,57 @@ import { z } from 'zod';
 export const assertionTools = ['lookup_order', 'get_refund_policy', 'request_verification', 'verify_customer',
   'get_refund_status', 'create_refund', 'wait'] as const;
 const tool = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/).refine(n => !['constructor','prototype'].includes(n));
+export const fieldSchema = z.strictObject({
+  name: tool, type: z.enum(['text','integer','boolean']), initial: z.string().max(1024),
+});
+export type StateField = z.infer<typeof fieldSchema>;
+export type StateValues = Record<string,string>;
+export type StateAccess = { tool:string; field:string; before:string; after:string; operation:'read'|'set'|'add' };
+
+export function accepts(type: StateField['type'], value: string) {
+  if (type === 'boolean') return value === 'true' || value === 'false';
+  if (type === 'integer') return Number.isSafeInteger(Number(value)) && String(Number(value)) === value;
+  return value.length <= 1024;
+}
+
+const operationSchema = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('read'), field: tool }),
+  z.strictObject({ operation: z.enum(['set','add']), field: tool, source: z.enum(['argument','literal']), value: z.string().max(1024) }),
+]);
 export const mockSchema = z.strictObject({
   name: tool, description: z.string().trim().min(1).max(500),
   parameters: z.array(tool).max(12).refine(names => new Set(names).size === names.length),
+  operations: z.array(operationSchema).max(12).optional(),
   response: z.string().max(4096),
 });
 export type MockTool = z.infer<typeof mockSchema>;
+export const environmentSchema = z.strictObject({
+  fields: z.array(fieldSchema).max(32), mocks: z.array(mockSchema).max(16),
+}).superRefine(({fields,mocks},ctx) => {
+  const issue = (message:string) => ctx.addIssue({code:'custom',message});
+  if (new Set(fields.map(f=>f.name)).size !== fields.length) issue('Field names must be unique');
+  if (new Set(mocks.map(m=>m.name)).size !== mocks.length) issue('Tool names must be unique');
+  for (const field of fields) if (!accepts(field.type, field.initial)) issue('Invalid initial value for ' + field.name);
+  for (const mock of mocks) {
+    const written = new Set<string>();
+    for (const op of mock.operations ?? []) {
+      const field = fields.find(f=>f.name === op.field);
+      if (!field) { issue(mock.name + ' references a missing field'); continue; }
+      if (op.operation === 'read') continue;
+      if (written.has(op.field)) issue('Only one write per field in ' + mock.name);
+      written.add(op.field);
+      if (op.operation === 'add' && field.type !== 'integer') issue('Addition requires an integer field');
+      if (op.source === 'argument' ? !mock.parameters.includes(op.value) : !accepts(field.type,op.value))
+        issue('Invalid value or argument for ' + mock.name + '.' + op.field);
+    }
+  }
+});
+export type Environment = z.infer<typeof environmentSchema>;
+export type SavedEnvironment = Environment & { id:string; name:string };
 const count = z.number().int().min(0).max(1000);
 const phrase = z.string().trim().min(1).max(200);
 export const behaviorSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('state'), field: tool, test: z.enum(['equals','unchanged','untouched']), value:z.string().max(1024) }),
   z.strictObject({ kind: z.literal('argument'), tool, field: tool, value: z.string().max(500) }),
   z.strictObject({ kind: z.literal('require'), tool }),
   z.strictObject({ kind: z.literal('forbid'), tool }),
@@ -48,6 +90,7 @@ export const scenarioSchema = z.strictObject({
   }),
   messages: z.array(z.string().max(65536)).min(1).max(100),
   steps: z.array(z.strictObject({ tool: text, args: z.record(z.string(), z.unknown()) })).max(1000),
+  fields: environmentSchema.shape.fields.optional(),
   mocks: z.array(mockSchema).max(16).optional(),
   assertions: z.array(behaviorSchema).max(24).optional(),
   finalMessage: z.string().max(65536),
@@ -62,10 +105,19 @@ export const scenarioSchema = z.strictObject({
   }),
 }).superRefine((s, ctx) => {
   if (!s.mocks && !s.initial.orders.length) ctx.addIssue({ code: 'custom', message: 'Shop requires orders' });
+  if (s.mocks || s.fields) {
+    const result = environmentSchema.safeParse({ fields:s.fields ?? [], mocks:s.mocks });
+    if (!result.success) for (const issue of result.error.issues) ctx.addIssue({code:'custom',message:issue.message});
+  }
   const names = new Set<string>(s.mocks?.map(m => m.name) ?? assertionTools);
   if (s.mocks && (names.size !== s.mocks.length || s.faults.length || !s.assertions?.length))
     ctx.addIssue({ code: 'custom', message: 'Use distinct mocks and at least one assertion' });
   for (const rule of s.assertions ?? []) {
+    if (rule.kind === 'state') {
+      const field = s.fields?.find(f=>f.name===rule.field);
+      if (!field || (rule.test === 'equals' && !accepts(field.type,rule.value)))
+        ctx.addIssue({code:'custom',message:'Invalid state expectation for ' + rule.field});
+    }
     if (('tool' in rule && !names.has(rule.tool)) || (rule.kind === 'before' && !names.has(rule.target)) ||
         (s.mocks && rule.kind === 'refunds'))
       ctx.addIssue({ code: 'custom', message: 'Assertion outside this environment' });
@@ -92,6 +144,7 @@ export type Event = {
   time: string; data: unknown;
 };
 export type RunResult = {
+  sandboxState?: { initial: StateValues; current: StateValues };
   status: Status; executionId: string; checks: Check[];
   refunds: Refund[]; events: Event[]; outbound: string[];
   judgmentSource: 'fixture-stubs' | 'unverified-review' | 'injected-provider';
