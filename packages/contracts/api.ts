@@ -3,7 +3,7 @@ import type { ProviderConfig, Review } from './providers.ts';
 import type { AgentProfile } from './agent.ts';
 
 export type SuiteConfig = {
-  scenarioPack: 'refunds-v1'; agentId: string; repeats: number;
+  scenarioPack: 'refunds-v1' | 'sandbox-v1'; agentId: string; repeats: number;
   scenarioIds?: string[]; fixtureJudges: boolean;
   judgeProviderId?: string; guardProviderId?: string; cloudBudgetMicros?: number; baselineId?: string;
   defenseMode?: 'observe' | 'enforce';

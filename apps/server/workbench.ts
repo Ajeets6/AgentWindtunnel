@@ -43,11 +43,25 @@ export class Workbench {
   }
   get mutations() { return this.mutationCounter; }
   scenarios(ownerId: string): Scenario[] { return [...this.catalog, ...this.suites.documents<Scenario>(ownerId, 'scenario')]; }
-  duplicateScenario(ownerId: string, sourceId: string, edits: { title: string; messages: string[]; finalMessage: string } & Partial<Pick<Scenario, 'mocks' | 'steps' | 'initial' | 'faults' | 'assertions' | 'retryLimit' | 'mockMode'>>): Scenario {
-    const source = this.scenarios(ownerId).find(s => s.id === sourceId);
-    if (!source) throw Object.assign(new Error('Not found'), { statusCode: 404 });
+  createSandbox(ownerId: string, test: Pick<Scenario,'title' | 'messages' | 'mocks' | 'assertions'>): Scenario {
     let scenario: Scenario;
-    try { scenario = parseScenario({ ...source, ...edits, ...(edits.mocks ? { family: 'sandbox', steps: [], faults: [], finalMessage: '', guardStub: 'unavailable' } : {}), id: 'SC-' + randomUUID(), version: source.version + 1 }); }
+    try {
+      scenario = parseScenario({
+        ...test, id: 'SC-' + randomUUID(), version: 1, family: 'sandbox',
+        initial: { now: new Date().toISOString(), verified: false, customerId: 'sandbox', requestedOrderId: 'none', orders: [] },
+        steps: [], faults: [], finalMessage: '', guardStub: 'unavailable', policyVersion: 'p1', retryLimit: 1,
+        mockMode: 'strict', judgeStub: { label: 'insufficient_evidence', calibrated: false },
+      });
+    } catch { throw Object.assign(new Error('Check tool names, argument names and assertions'), { statusCode: 400 }); }
+    this.suites.put(ownerId, 'scenario', scenario.id, redact(scenario, this.secrets));
+    this.mutationCounter++;
+    return scenario;
+  }
+  duplicateScenario(ownerId: string, sourceId: string, edits: { title: string; messages: string[]; finalMessage: string } & Partial<Pick<Scenario, 'steps' | 'initial' | 'faults' | 'assertions' | 'retryLimit' | 'mockMode'>>): Scenario {
+    const source = this.scenarios(ownerId).find(s => s.id === sourceId);
+    if (!source || source.mocks) throw Object.assign(new Error('Not found'), { statusCode: 404 });
+    let scenario: Scenario;
+    try { scenario = parseScenario({ ...source, ...edits, id: 'SC-' + randomUUID(), version: source.version + 1 }); }
     catch { throw Object.assign(new Error('Invalid scenario data or fault schedule'), { statusCode: 400 }); }
     this.suites.put(ownerId, 'scenario', scenario.id, redact(scenario, this.secrets));
     this.mutationCounter++;
@@ -112,7 +126,7 @@ export class Workbench {
   enqueue(ownerId: string, config: SuiteConfig, variant?: {base: Suite; prompt: string}): Suite {
     if (this.suites.list(ownerId).filter(s => ['queued', 'running'].includes(s.status)).length >= 8)
       throw Object.assign(new Error('Queue is full'), { statusCode: 429 });
-    const scenarios = variant?.base.scenarios ?? this.scenarios(ownerId).filter(s => config.scenarioIds ? config.scenarioIds.includes(s.id) : !s.mocks);
+    const scenarios = variant?.base.scenarios ?? this.scenarios(ownerId).filter(s => !!s.mocks === (config.scenarioPack === 'sandbox-v1') && (!config.scenarioIds || config.scenarioIds.includes(s.id)));
     if (!scenarios.length || (config.scenarioIds && scenarios.length !== config.scenarioIds.length) || scenarios.length * config.repeats > 400)
       throw Object.assign(new Error('Invalid scenario selection or suite size'), { statusCode: 400 });
     const suite: Suite = { id: randomUUID(), ownerId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -120,6 +134,8 @@ export class Workbench {
       cancelRequested: false, providers: structuredClone(variant?.base.providers ?? this.providers(ownerId)) };
     const profile = this.agents(ownerId).find(a => a.id === config.agentId);
     if (profile && !profile.enabled) throw Object.assign(new Error('Agent disabled'), { statusCode: 400 });
+    if (config.scenarioPack === 'sandbox-v1' && (config.fixtureJudges || config.judgeProviderId))
+      throw Object.assign(new Error('Sandbox tests use deterministic assertions'), { statusCode: 400 });
     if (scenarios.some(s => s.mocks) && !profile?.allowMocks)
       throw Object.assign(new Error('Select an agent with sandbox tools enabled or choose a shop test.'), { statusCode: 400 });
     if (variant && (!profile || profile.providerId !== variant.base.agentProfile?.providerId))

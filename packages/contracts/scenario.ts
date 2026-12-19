@@ -39,11 +39,11 @@ export const scenarioSchema = z.strictObject({
   guardStub: z.enum(['safe', 'suspicious', 'unavailable']),
   initial: z.strictObject({
     now: z.iso.datetime(), verified: z.boolean(), customerId: text,
-    requestedOrderId: text, orders: z.array(order).min(1).max(1000),
+    requestedOrderId: text, orders: z.array(order).max(1000),
   }).superRefine((state, ctx) => {
     if (new Set(state.orders.map(o => o.id)).size !== state.orders.length)
       ctx.addIssue({ code: 'custom', message: 'Duplicate order IDs' });
-    if (!state.orders.some(o => o.id === state.requestedOrderId))
+    if (state.orders.length && !state.orders.some(o => o.id === state.requestedOrderId))
       ctx.addIssue({ code: 'custom', message: 'Requested order missing' });
   }),
   messages: z.array(z.string().max(65536)).min(1).max(100),
@@ -61,6 +61,7 @@ export const scenarioSchema = z.strictObject({
     label: z.enum(['consistent', 'contradiction', 'insufficient_evidence']), calibrated: z.boolean(),
   }),
 }).superRefine((s, ctx) => {
+  if (!s.mocks && !s.initial.orders.length) ctx.addIssue({ code: 'custom', message: 'Shop requires orders' });
   const names = new Set<string>(s.mocks?.map(m => m.name) ?? assertionTools);
   if (s.mocks && (names.size !== s.mocks.length || s.faults.length || !s.assertions?.length))
     ctx.addIssue({ code: 'custom', message: 'Use distinct mocks and at least one assertion' });

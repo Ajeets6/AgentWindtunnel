@@ -16,7 +16,7 @@ import { agentSchema } from '../../packages/contracts/agent.ts';
 
 const identifier = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 const suiteInput = z.strictObject({
-  scenarioPack: z.literal('refunds-v1'), agentId: z.string().regex(identifier),
+  scenarioPack: z.enum(['refunds-v1','sandbox-v1']), agentId: z.string().regex(identifier),
   repeats: z.number().int().min(1).max(10),
   scenarioIds: z.array(z.string().regex(identifier)).min(1).max(40).refine(a => new Set(a).size === a.length).optional(),
   fixtureJudges: z.boolean().default(false),
@@ -92,11 +92,18 @@ export async function buildApp(options: {
     return { ok: true };
   });
   app.get('/api/scenarios', async request => ({ scenarios: service.scenarios(request.session!.ownerId) }));
+  app.post('/api/sandbox-tests', async (request, reply) => {
+    const input = z.strictObject({
+      title: z.string().trim().min(6).max(200), messages: scenarioSchema.shape.messages,
+      mocks: scenarioSchema.shape.mocks.unwrap(), assertions: scenarioSchema.shape.assertions.unwrap().min(1),
+    }).safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: input.error.issues.map(i => i.path.join('.') + ' ' + i.message).join(', ') });
+    return reply.code(201).send(service.createSandbox(request.session!.ownerId, input.data));
+  });
   app.post('/api/scenarios', async (request, reply) => {
     const input = z.strictObject({ sourceId: z.string().regex(identifier), title: z.string().min(6).max(200),
       messages: z.array(z.string().max(65536)).min(1).max(100), finalMessage: z.string().max(65536),
       steps: z.array(z.strictObject({ tool: z.string().max(100), args: z.record(z.string(), z.unknown()) })).max(128).optional(),
-      mocks: scenarioSchema.shape.mocks,
       assertions: scenarioSchema.shape.assertions,
       initial: scenarioSchema.shape.initial.optional(), faults: scenarioSchema.shape.faults.optional(),
       retryLimit: scenarioSchema.shape.retryLimit.optional(), mockMode: scenarioSchema.shape.mockMode.optional() }).safeParse(request.body);

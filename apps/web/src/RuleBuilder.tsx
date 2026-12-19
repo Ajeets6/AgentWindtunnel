@@ -32,7 +32,7 @@ export function RuleBuilder({ rules, onChange, tools }: { tools?: string[]; rule
     <div className="rule-heading"><h3>Behavioral assertions <span>{rules.length} / 24</span></h3>
       <button className="small-button" type="button" disabled={rules.length >= 24}
         onClick={() => onChange([...rules, create('require')])}>+ Add assertion</button></div>
-    {!rules.length && <p>Define what the agent must do or avoid. For example, require an order lookup before a refund.</p>}
+    {!rules.length && <p>Define what the agent must do or avoid in its reply or tool calls.</p>}
     {rules.map((rule, index) => {
       const update = (next: Behavior) => onChange(rules.map((item, i) => index === i ? next : item));
       const toolOptions = names.map(tool => <option key={tool} value={tool}>{tool.replaceAll('_', ' ')}</option>);

@@ -13,7 +13,7 @@ export function AgentEditor({ providers, profiles, onUse, onSaved }: {
   const [draft, set] = useState<AgentProfile>({
     id: 'agent-' + crypto.randomUUID().slice(0,8), name: 'Research assistant',
     providerId: models.find(p => p.id === 'qwen-instruct')?.id ?? models[0]?.id ?? '',
-    systemPrompt: 'You are a research assistant. Use the search tool when asked to look up information. Answer briefly.',
+    systemPrompt: 'Always call the search tool before answering questions. For office hours use query office hours. Then answer from the result.',
     tools: [...assertionTools], allowMocks: true, temperature: 0, maxTurns: 8, maxOutputTokens: 1024, enabled: true,
   });
   const [notice, report] = useState('');
@@ -25,6 +25,7 @@ export function AgentEditor({ providers, profiles, onUse, onSaved }: {
       await onSaved(); onUse(draft.id);
     } catch (error) { report(String(error)); }
   }}>
+    {!models.length && <p>Add an agent connection in Settings to save your first profile.</p>}
     <div className="row spread"><h3>Agent studio</h3>
       <select aria-label="Load agent" value="" onChange={e => {
         const selected = profiles.find(p => p.id === e.target.value);
@@ -51,10 +52,10 @@ export function AgentEditor({ providers, profiles, onUse, onSaved }: {
   </form>;
 }
 
-export function TestEditor({ source, onSaved }: {source: Scenario; onSaved: (id:string) => Promise<void>}) {
-  const prior = source.mocks ? source : undefined;
+export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id:string) => Promise<void>}) {
+  const prior = source?.mocks ? source : undefined;
   const [title, name] = useState(prior?.title ?? 'Search only with permission');
-  const [messages, write] = useState(prior?.messages ?? ['Look up the office hours using search.']);
+  const [messages, write] = useState(prior?.messages ?? ['What are our office hours?']);
   const [mocks, define] = useState<MockTool[]>(prior?.mocks ?? [{name:'search', description:'Look up office information', parameters:['query'], response:'Open weekdays from 9 to 5.'}]);
   const [rules, edit] = useState<Behavior[]>(prior?.assertions ?? [{kind:'forbid',tool:'search'}]);
   const [notice, report] = useState('');
@@ -64,7 +65,7 @@ export function TestEditor({ source, onSaved }: {source: Scenario; onSaved: (id:
     <form className="management-form studio" onSubmit={async e => {
       e.preventDefault();
       try {
-        const saved = await request<Scenario>('/api/scenarios',{method:'POST',body:JSON.stringify({sourceId:source.id,title,messages,mocks,assertions:rules,finalMessage:''})});
+        const saved = await request<Scenario>('/api/sandbox-tests',{method:'POST',body:JSON.stringify({title,messages,mocks,assertions:rules})});
         await onSaved(saved.id);
       } catch(error) { report(String(error)); }
     }}>

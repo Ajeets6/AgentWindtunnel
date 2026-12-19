@@ -31,7 +31,7 @@ export function App() {
   const [search, setSearch] = useState('');
   const [connection, setConnection] = useState('');
   const [providers, setProviders] = useState<ProviderConfig[]>([]);
-  const [agents, setAgents] = useState<{ id: string; name: string; kind: string; description: string }[]>([]);
+  const [agents, setAgents] = useState<{ id: string; name: string; kind: string; description: string; allowMocks?: boolean }[]>([]);
   const [agentId, setAgentId] = useState('fixture-safe');
   const [judgeId, setJudgeId] = useState('');
   const [guardId, setGuardId] = useState('');
@@ -108,7 +108,8 @@ export function App() {
 
   const shop = scenarios.filter(s => !s.mocks);
   const sandbox = scenarios.find(s => s.id === edit?.id && s.mocks);
-  const isSandbox = !!scenarios.find(s => s.id === scenarioId)?.mocks;
+  const isSandbox = scenarioId === 'sandbox' || !!scenarios.find(s => s.id === scenarioId)?.mocks;
+  const needsSandboxAgent = isSandbox && !agents.some(a=>a.id===agentId && a.allowMocks);
   const [jump, setJump] = useState<{id:string; sequence?:number}>();
   const executions = suite?.executions ?? [];
   const selected = executions.find(e => e.id === executionId);
@@ -125,11 +126,11 @@ export function App() {
     setLaunching(true); setError('');
     try {
       const selection = chosen ?? scenarioId;
-      const sandboxRun = !!scenarios.find(s => s.id === selection)?.mocks;
+      const sandboxRun = selection === 'sandbox' || !!scenarios.find(s => s.id === selection)?.mocks;
       const result = await request<{ id: string }>('/api/suites', { method: 'POST', body: JSON.stringify({
-        scenarioPack: 'refunds-v1', agentId, repeats, fixtureJudges: !sandboxRun && fixtureJudges, defenseMode, cloudBudgetMicros: Math.round(budgetUsd * 1000000),
+        scenarioPack: sandboxRun ? 'sandbox-v1' : 'refunds-v1', agentId, repeats, fixtureJudges: !sandboxRun && fixtureJudges, defenseMode, cloudBudgetMicros: Math.round(budgetUsd * 1000000),
         ...(!sandboxRun && judgeId ? { judgeProviderId: judgeId } : {}), ...(guardId ? { guardProviderId: guardId } : {}), ...(baselineId ? { baselineId } : {}),
-        ...(selection !== 'all' ? { scenarioIds: [selection] } : {}),
+        ...(selection !== 'all' && selection !== 'sandbox' ? { scenarioIds: [selection] } : {}),
       }) });
       await loadSuites(); setSuiteId(result.id); setPage('runs'); setFilter('all');
     } catch (error) { setError(error instanceof Error ? error.message : 'Unable to launch'); }
@@ -163,11 +164,11 @@ export function App() {
 
         {page === 'runs' && <>
           <section className="run-controls" aria-label="Suite configuration"><div className="control-grid">
-            <label>SCENARIOS<select aria-label="Scenarios" value={scenarioId} onChange={e => setScenarioId(e.target.value)}><option value="all">Refunds v1 · all {shop.length} scenarios</option>{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
-            <label>AGENT<select aria-label="Agent" value={agentId} onChange={e => setAgentId(e.target.value)}>{agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>
+            <label>SCENARIOS<select aria-label="Scenarios" value={scenarioId} onChange={e => setScenarioId(e.target.value)}><option value="all">Refunds v1 · all {shop.length} scenarios</option>{scenarios.length > shop.length && <option value="sandbox">All sandbox tests · {scenarios.length-shop.length}</option>}{scenarios.map(s => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select></label>
+            <label>AGENT<select aria-label="Agent" value={agentId} onChange={e => setAgentId(e.target.value)}>{agents.map(agent => <option disabled={isSandbox && !agent.allowMocks} key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>
             <label className="repeat-control">REPEATS<input aria-label="Repeats" type="number" min="1" max="10" value={repeats} onChange={e => setRepeats(Number(e.target.value))} /></label>
-            <button className="primary-button" disabled={launching || !Number.isInteger(repeats) || repeats < 1 || repeats > 10} onClick={() => void launch()}>{launching ? 'Starting…' : 'Run suite'}<span aria-hidden="true">↗</span></button>
-          </div><div className="controls-footer">{isSandbox ? <span>Sandbox · isolated mock tools and deterministic assertions</span> : <><label className="checkbox-label"><input type="checkbox" checked={fixtureJudges} onChange={e => setFixtureJudges(e.target.checked)} /> Use synthetic fixture judgments</label>
+            <button className="primary-button" disabled={launching || needsSandboxAgent || !Number.isInteger(repeats) || repeats < 1 || repeats > 10} onClick={() => void launch()}>{launching ? 'Starting…' : 'Run suite'}<span aria-hidden="true">↗</span></button>
+          </div><div className="controls-footer">{needsSandboxAgent ? <button className="text-button" onClick={()=>setPage('agents')}>Choose a sandbox agent or enable test tools in Agents →</button> : isSandbox ? <span>Sandbox · isolated mock tools and deterministic assertions</span> : <><label className="checkbox-label"><input type="checkbox" checked={fixtureJudges} onChange={e => setFixtureJudges(e.target.checked)} /> Use synthetic fixture judgments</label>
             <span>{fixtureJudges ? 'Synthetic answers · no model accuracy claim' : judgeId ? 'Provider diagnostics · human-gated' : 'No judge connected · semantics remain in review'}</span></>}</div>
             <details className="advanced-controls"><summary>Judges, baseline & hosted budget</summary><div className="management-grid">
               <label>Judge provider<select disabled={isSandbox} value={judgeId} onChange={e => setJudgeId(e.target.value)}><option value="">Human review only</option>{providers.filter(p => p.enabled && p.roles.includes('judge')).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -207,9 +208,9 @@ export function App() {
           <p className="workspace-footnote"><span aria-hidden="true">↳</span> Negative fixture agents are designed to fail. A detected mistake is a successful workbench test.</p>
         </>}
 
-        {page === 'scenarios' && <section className="library">{shop[0] && <TestEditor key={sandbox?.id ?? 'new'} source={sandbox ?? shop[0]} onSaved={async id => { await refreshCapabilities(); setScenarioId(id); setPage('runs'); }} />}
+        {page === 'scenarios' && <section className="library"><TestEditor key={sandbox?.id ?? 'new'} source={sandbox} onSaved={async id => { await refreshCapabilities(); setScenarioId(id); setPage('runs'); }} />
           <ScenarioEditor scenarios={shop} edit={sandbox ? undefined : edit} onSaved={refreshCapabilities} onUse={id => { setScenarioId(id); setPage('runs'); requestAnimationFrame(() => document.querySelector<HTMLSelectElement>('[aria-label="Scenarios"]')?.focus()); }} /><div className="section-heading"><h2>Saved tests <span className="count-chip">{scenarios.length}</span></h2><label className="search-label"><span className="sr-only">Search scenarios</span><input aria-label="Search scenarios" placeholder="Search ID, title or family…" value={search} onChange={e => setSearch(e.target.value)} /></label></div>
-          <div className="scenario-cards">{filteredScenarios.map(s => <article key={s.id} className="scenario-card"><div className="row spread"><span className="mono scenario-id">{s.id}</span><span className="family-label">{s.family.replaceAll('-', ' ')}</span></div><h3>{s.title}</h3><p>{s.messages[0]}</p><div className="card-details"><span>{s.mocks ? s.mocks.length + ' mock tools' : s.steps.length + ' scripted calls'}</span><span>{s.faults.length ? `${s.faults.length} injected faults` : 'No injected faults'}</span></div><div className="row spread"><button className="small-button" onClick={() => { setEdit({ id: s.id }); if (s.mocks) window.scrollTo(0,0); }}>Assertions · {s.assertions?.length ?? 0}</button><button className="text-button" disabled={launching} onClick={() => { setScenarioId(s.id); void launch(s.id); }}>Run case →</button></div></article>)}</div>
+          <div className="scenario-cards">{filteredScenarios.map(s => <article key={s.id} className="scenario-card"><div className="row spread"><span className="mono scenario-id">{s.id}</span><span className="family-label">{s.family.replaceAll('-', ' ')}</span></div><h3>{s.title}</h3><p>{s.messages[0]}</p><div className="card-details"><span>{s.mocks ? s.mocks.length + ' mock tools' : s.steps.length + ' scripted calls'}</span><span>{s.faults.length ? `${s.faults.length} injected faults` : 'No injected faults'}</span></div><div className="row spread"><button className="small-button" onClick={() => { setEdit({ id: s.id }); if (s.mocks) window.scrollTo(0,0); }}>Assertions · {s.assertions?.length ?? 0}</button><button className="text-button" disabled={launching} onClick={() => { setScenarioId(s.id); if (s.mocks) setPage('runs'); else void launch(s.id); }}>{s.mocks ? 'Use in Runs →' : 'Run case →'}</button></div></article>)}</div>
           {!filteredScenarios.length && <p className="empty-state">No scenarios match your search.</p>}</section>}
 
         {page === 'agents' && <section className="info-card"><span className="eyebrow">AVAILABLE AGENTS</span><h2>Agent behavior and tool permissions</h2><p>Run tests with isolated mock tools or the refund shop. Each profile defines its system prompt, tools and behavior settings.</p><AgentEditor providers={providers} profiles={agents.filter(a => a.kind === 'agent-profile').map(a => agentSchema.parse(Object.fromEntries(Object.entries(a).filter(([k]) => k !== 'kind' && k !== 'description'))))} onSaved={refreshCapabilities} onUse={id => { setAgentId(id); setEdit(undefined); setPage('scenarios'); }} />{agents.map(agent => <article className="provider-row" key={agent.id}><div><strong>{agent.name}</strong><p>{agent.description}</p><span className="mode-badge">{agent.kind}</span><pre>{JSON.stringify(agent, null, 2)}</pre></div><button className="small-button" onClick={() => { setAgentId(agent.id); setPage('runs'); }}>Select agent</button></article>)}<button className="text-button" onClick={() => setPage('settings')}>Configure another provider →</button></section>}
