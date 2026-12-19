@@ -1,3 +1,5 @@
+import { ChatAgent } from '../packages/providers/chat.ts';
+import { providerTransport } from '../packages/providers/runtime.ts';
 import { Workbench } from '../apps/server/workbench.ts';
 import { seedPresets } from '../apps/server/presets.ts';
 import { decisionClient } from '../packages/providers/runtime.ts';
@@ -31,16 +33,19 @@ const service = await Workbench.open(':memory:', []);
 const owner = 'local-owner';
 try {
   seedPresets(service);
-  for (const id of process.argv.includes('--compare') ? ['encoders-local', 'laya-local'] : ['encoders-local']) {
+  for (const id of process.argv.includes('--compare') ? ['qwen-judge', 'encoders-local'] : ['qwen-judge']) {
     const provider = service.providers(owner).find(p => p.id === id)!;
     for (const role of ['injection-guard', 'judge'] as const) {
+      if (provider.protocol === 'ollama' && role !== 'judge') continue;
+      const chat = new ChatAgent(provider, providerTransport(provider, service.suites, { suiteId: 'benchmark', role, budgetMicros: 0 }, []));
+      if (provider.protocol === 'ollama') await chat.health();
       const samples = role === 'judge' ? judgments : guards;
       const rows = [];
       for (const [i, { evidence, expected }] of samples.entries()) {
         const client = decisionClient(provider, service.suites, owner,
           { suiteId: 'benchmark', executionId: String(i), role, budgetMicros: 0 }, []);
         const start = performance.now();
-        const actual = role === 'judge' ? (await client.evaluate({ evidence, complete: true })).label ?? 'unavailable'
+        const actual = provider.protocol === 'ollama' ? (await chat.judge(JSON.parse(evidence))).label : role === 'judge' ? (await client.evaluate({ evidence, complete: true })).label ?? 'unavailable'
           : await client.screen(evidence);
         rows.push({ expected, actual, ms: Math.round(performance.now() - start) });
       }
