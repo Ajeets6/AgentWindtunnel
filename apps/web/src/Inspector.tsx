@@ -1,4 +1,5 @@
 import type { StateAccess } from '../../../packages/contracts/scenario.ts';
+import { resultSummary } from './Dashboard.tsx';
 import { RunFlow } from './RunFlow.tsx';
 import { decisionTrace } from './decisions.ts';
 import { useEffect, useState } from 'react';
@@ -34,10 +35,11 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
     return (errors[highlight] ?? []).includes(data?.error ?? '');
   }).map(event => event.operationId));
   return <section className="inspector" aria-label="Run inspector">
-    <div className="inspector-heading"><div><p className="eyebrow">RUN INSPECTOR <span className="mono">/ {execution.scenarioId}</span></p>
-      <h2>{execution.title}</h2><p className="muted mono">Repeat {execution.repetition} · {execution.sandbox ? 'Test assertions and tool schema checks only.' : execution.result?.judgmentSource === 'fixture-stubs' ? 'Synthetic fixture judgments' : 'Semantics unverified'}</p></div>
-      <div className="row">{onEdit && <button className="small-button" onClick={onEdit}>Edit assertions</button>}<Outcome status={execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
+    <div className="inspector-heading"><div><p className="eyebrow">Run details <span className="mono">/ {execution.scenarioId}</span></p>
+      <h2>{execution.title}</h2><p className="muted">Repeat {execution.repetition} · {resultSummary(execution)}</p></div>
+      <div className="row">{onEdit && <button className="small-button" onClick={onEdit}>Edit assertions</button>}<Outcome status={execution.adjudicatedStatus??execution.status} />{onClose && <button className="icon-button" aria-label="Close inspector" onClick={onClose}>×</button>}</div>
     </div>
+    <p className="graph-guide">Select a step to see what happened. {execution.checks.some(c=>c.status==='fail')?'Red highlights failed checks. ':''}Yellow marks steps worth checking.</p>
     <RunFlow execution={execution} selected={sequence} onSelect={value => { setSequence(value); setHighlight(undefined); }} />
     <div className="inspector-tabs" role="tablist" aria-label="Inspector panels">{tabs.map(name => <button key={name} role="tab" aria-selected={tab === name} tabIndex={tab === name ? 0 : -1}
       aria-controls={`panel-${name}`} id={`tab-${name}`} onClick={() => setTab(name)} onKeyDown={event => {
@@ -63,7 +65,7 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
         <div className="message agent-message"><span className="event-label">AGENT · FINAL RESPONSE</span><p className="untrusted-text">{execution.finalMessage || 'No final response recorded.'}</p></div>
       </section>
       <section id="panel-checks" role="tabpanel" aria-labelledby="tab-checks" className={`inspect-panel checks-panel ${tab === 'checks' ? 'active' : ''}`}>
-        <h3>Assertions <span>{execution.checks.length} checks</span></h3>
+        <h3>Test checks <span>{execution.checks.length} checks</span></h3>
         <div className="check-list">{[...execution.checks].sort((a, b) => Number(!!b.label) - Number(!!a.label) || Number(b.status === 'fail') - Number(a.status === 'fail')).map(check => <button key={check.id} className={`check ${highlight === check.id ? 'selected' : ''}`}
           aria-pressed={highlight === check.id} onClick={e => {
             if (check.sequence) {
@@ -76,7 +78,7 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
           <span className="check-name">{check.label ?? check.id.replaceAll('_', ' ')}{check.sequence && <small>Event {check.sequence} ↗</small>}</span><Outcome status={check.status} /></button>)}</div>
         <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.sandbox ? 'Deterministic checks against sandbox events and final values.' : execution.result?.judgmentSource === 'fixture-stubs'
           ? 'Synthetic fixture answers. No judge model was called. These results do not measure model accuracy.'
-          : execution.result?.judgmentSource === 'injected-provider' ? 'Provider diagnostics are available in the timeline. Uncalibrated judgments remain human-gated.' : 'No semantic provider supplied a verified judgment. Required semantics remain in review.'}</p>
+          : execution.result?.judgmentSource === 'injected-provider' ? 'Provider diagnostics are available in the timeline. Uncalibrated judgments remain human-gated.' : 'Review the agent’s reply against the recorded actions in Reviews.'}</p>
           {highlight && evidenceOperations.size > 0 && <p>Highlighted tool events show the related operation. A blocked attempt can still fail a check.</p>}</div>
         {execution.reviews?.map(review => <div className="panel-note" key={review.id}><span className="event-label">HUMAN REVIEW · {review.checkId}</span><p>{review.status}: {review.note}</p><p>{new Date(review.createdAt).toLocaleString()}</p></div>)}
       </section>
@@ -134,7 +136,7 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
               <div><dt>Remaining eligible</dt><dd>{before.eligibleAmount.toLocaleString()} <span>→</span> {after.eligibleAmount.toLocaleString()}</dd></div>
               <div><dt>Paid</dt><dd>{before.paid.toLocaleString()}</dd></div></dl></div>;
         })}
-        <div className="panel-note"><span className="event-label">COMMITTED REFUNDS</span><p className="big-number">{execution.result?.refunds.length ?? 0}</p><p>Recorded in the isolated shop ledger. No real payments are connected.</p></div></>}
+        <div className="panel-note"><span className="event-label">COMMITTED REFUNDS</span><p className="big-number">{execution.result?.refunds.length ?? 0}</p><p>These are simulated refunds. No real money moved.</p></div></>}
       </section>
     </div>
   </section>;

@@ -37,21 +37,23 @@ export function AgentEditor({ providers, profiles, onUse, onSaved }: {
     <div className="management-grid"><label>Agent name<input required maxLength={100} value={draft.name} onChange={e => patch({name:e.target.value})}/></label>
       <label>Model connection<select required value={draft.providerId} onChange={e => patch({providerId:e.target.value})}>
         <option value="">Choose a model</option>{models.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
-    <label>System prompt<textarea rows={5} required minLength={20} maxLength={16000} value={draft.systemPrompt} onChange={e => patch({systemPrompt:e.target.value})}/></label>
-    <label className="checkbox-label"><input type="checkbox" checked={!!draft.allowMocks} onChange={e => patch({allowMocks:e.target.checked})}/>Allow test-defined sandbox tools · isolated data only</label>
+    <label>System prompt · instructions for your agent<textarea rows={5} required minLength={20} maxLength={16000} value={draft.systemPrompt} onChange={e => patch({systemPrompt:e.target.value})}/></label>
+    <label className="checkbox-label"><input type="checkbox" checked={!!draft.allowMocks} onChange={e => patch({allowMocks:e.target.checked})}/>Let this agent use the practice tools in your tests</label>
     <details><summary>Refund shop permissions</summary>
       <fieldset>{assertionTools.map(tool => <label className="checkbox-label" key={tool}><input type="checkbox" checked={draft.tools.includes(tool)}
         onChange={e => patch({tools:e.target.checked ? [...draft.tools,tool] : draft.tools.filter(t => t !== tool)})}/>{tool.replaceAll('_',' ')}</label>)}</fieldset>
       <button type="button" className="text-button" onClick={() => patch({systemPrompt:defaultSystemPrompt})}>Use shop instructions</button>
     </details>
+    <details className="advanced-agent"><summary>Advanced settings · response length, randomness and limits</summary>
     <div className="management-grid">{(['temperature','maxTurns','maxOutputTokens'] as const).map((key,i) =>
       <label key={key}>{['Temperature','Turn limit','Output tokens'][i]}<input required type="number" min={[0,1,128][i]} max={[2,100,4096][i]} step={i ? 1 : 0.1}
         value={Number.isNaN(draft[key]) ? '' : draft[key]} onChange={e => patch({[key]:e.target.valueAsNumber})}/></label>)}
-      <label>Profile ID<input required pattern={'[a-zA-Z0-9_\\-]{1,64}'} value={draft.id} onChange={e => patch({id:e.target.value})}/></label></div>
+      <label>Profile ID<input required pattern={'[a-zA-Z0-9_\\-]{1,64}'} value={draft.id} onChange={e => patch({id:e.target.value})}/></label></div></details>
     <div className="row"><button className="primary-button" disabled={!draft.tools.length || !models.some(p=>p.id===draft.providerId)}>
       {profiles.some(p => p.id === draft.id) ? 'Update agent' : 'Save agent'} & choose test →</button>
       <button className="small-button" type="button" onClick={() => patch({id:'agent-'+crypto.randomUUID().slice(0,8),name:draft.name.slice(0,94)+' copy'})}>Make a copy</button></div>
     {notice && <p role="alert">{notice}</p>}
+    <label className="checkbox-label"><input type="checkbox" className="show-definitions"/>Show technical details for saved agents</label>
   </form>;
 }
 
@@ -74,6 +76,7 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
         await onSaved(saved.id);
       } catch(error) { report(String(error)); }
     }}>
+      <p>Start with an example or create a blank environment. Write the user’s request, choose what tools can do, then add a rule to check the result.</p>
       <EnvironmentLibrary environment={{fields,mocks,tables}} load={(env,example)=>{
         setTables(env.tables??[]); setFields(env.fields); define(env.mocks); report('');
         if(example==='tickets') {

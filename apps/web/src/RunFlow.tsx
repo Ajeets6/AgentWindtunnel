@@ -6,8 +6,8 @@ import type { Check, Event, StateAccess } from '../../../packages/contracts/scen
 import { decisionTrace } from './decisions.ts';
 
 const explanations: Record<string, string> = {
-  amount: 'The requested amount exceeded the available balance or failed an amount check.',
-  duplicate: 'A repeated refund violated the ledger rules. Compare this call with the earlier commit.',
+  amount: 'The refund amount did not match the order’s available balance.',
+  duplicate: 'The same order was refunded twice. Look at the previous refund before trying again.',
   ownership: 'The order did not belong to the active customer.',
   identity: 'The refund was attempted before identity verification.',
   policy: 'The order fell outside the refund policy.',
@@ -164,13 +164,20 @@ export function RunFlow({ execution, selected, onSelect }: {
         </>}
         {linked.map(c => <div key={c.id} className={`flow-reason ${c.status}`}><strong>{c.status.replaceAll('_', ' ')} · {c.label ?? c.id.replaceAll('_', ' ')}</strong>
           <p>{c.detail ?? explanations[c.id]}</p></div>)}
-        {!access && !branch && !row && !linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
+        {!access && !branch && !row && !linked.length && <p>{event.type==='guard_screened' && tone==='warning'
+          ? 'The automatic check could not verify this exchange. Open Reviews to compare the reply with what happened.'
+          : event.type==='execution_started' ? execution.messages.join(' ') : event.type==='agent_message' ? (event.data as {text:string}).text
+          : event.type==='tool_called' ? 'The agent requested this tool. Follow the related steps to see its result.'
+          : event.type==='execution_finished' ? 'This is the last step. The checks below explain the result.'
+          : summary?.replaceAll('_',' ')}</p>}
         {dispatched.length > 0 && <div className="flow-related"><span>Tool evidence</span>{dispatched.map(n=>
           <button key={n.event.id} onClick={()=>onSelect(n.event.sequence)}>#{n.event.sequence} {n.title}</button>)}</div>}
         {related.length > 0 && <div className="flow-related"><span>Same operation</span>{related.map(n =>
           <button key={n.event.id} onClick={() => onSelect(n.event.sequence)}>#{n.event.sequence} {n.stage}</button>)}</div>}
       </div>
-      <pre className="untrusted-text" tabIndex={0} aria-label="Selected event evidence">{JSON.stringify(data, null, 2)}</pre>
+      <details className="raw-evidence"><summary>Technical details for this step</summary>
+        <pre className="untrusted-text" tabIndex={0} aria-label="Selected event evidence">{JSON.stringify(data, null, 2)}</pre>
+      </details>
     </div>
   </section>;
 }

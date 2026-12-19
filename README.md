@@ -2,7 +2,9 @@
 
 A local-first workbench for evaluating agents against isolated tools. Build tests visually, catch unwanted calls, inspect the execution graph and compare prompt revisions.
 
-![Desktop workbench showing a duplicate-refund failure, checks, and before-and-after state](docs/images/workbench-desktop.png)
+![Dashboard showing the run summary and checks for a refund test](docs/images/workbench-desktop.png)
+
+For a first run, select **Try the duplicate-refund case**. It uses a scripted agent with no model calls. Open **Quick guide** for help finding tests, agents and reviews.
 
 ## What it does
 

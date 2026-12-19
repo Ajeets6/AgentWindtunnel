@@ -151,3 +151,9 @@ legend,.management-form p,.studio p,.scenario-editor .management-form>p,.rule-bu
   .rule-line { gap:6px }
   .rule-index { margin:0 }
 }
+.graph-guide { padding:18px 22px 0; color:var(--muted) }
+.raw-evidence { min-width:0; padding:14px; background:#222228; border-radius:12px; align-self:start }
+.raw-evidence summary { color:#d3c2ff }
+.raw-evidence pre { margin-top:12px }
+.advanced-agent .management-grid,.management-card details .management-grid { margin-top:16px }
+.info-card:has(.show-definitions:not(:checked)) .provider-row>pre { height:0; margin:0; padding:0; overflow:hidden; visibility:hidden }
