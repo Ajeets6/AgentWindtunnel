@@ -2,7 +2,7 @@
 
 > The [current local decision architecture and benchmark](decision-review.md) supersede the original Laya defaults described below.
 
-A local-first refund-agent test workbench. The implemented foundation runs scripted agents against an isolated mock shop, records backend outcomes in SQLite, and reports deterministic failures alongside message judgments.
+See the [sandbox and prompt experiment guide](../README.md#try-a-local-prompt-experiment) for the current local workflow. The implemented foundation runs scripted agents against an isolated mock shop, records backend outcomes in SQLite, and reports deterministic failures alongside message judgments.
 
 - [Product idea](../Idea.md)
 - [Application design](../DESIGN.md): TypeScript web application, local SQLite storage, deterministic assertions, Laya System One judging, other local models, and optional OpenAI-compatible inference.
@@ -52,13 +52,15 @@ The browser uses its session cookie. Internal clients can use a session's bearer
 | `GET /api/executions/:id` | Owned execution details |
 | `POST /api/executions/:id/reviews` | Append a semantic human label without changing original checks |
 | `GET /api/reviews` | Operational review counts and matrix; no accuracy claim |
+| `POST /api/sandbox-tests` | Save an immutable test with messages, mocks and assertions for the sandbox-v1 pack |
+| `POST /api/suites/:id/variant` | Rerun a completed local profile suite with a revised prompt |
 | `POST /api/scenarios` | Create an immutable copy with reviewed messages/actions |
 | `POST /api/providers`, `POST /api/providers/test` | Explicit provider roles/configuration and synthetic availability/tool probes |
 | `GET /api/suites/:id/compare?baseline=ID` | Compare owned suites over matching scenario/repetition pairs |
 | `GET /api/suites/:id/export?format=json\|junit` | Inert attachment export |
 | `GET /api/artifacts/:id` | Owned attachment with canonical-path checks |
 
-Suite requests accept `scenarioPack: "refunds-v1"`, an `agentId` (`fixture-safe` or a configured provider), `repeats: 1..10`, optional unique `scenarioIds`, and optional `fixtureJudges` (default false). Optional `judgeProviderId`, `guardProviderId`, `baselineId` and `cloudBudgetMicros` are explicit trusted configuration. A suite is capped at 400 executions; each owner may have eight queued/running suites. `fixture-safe` replays authored actions, including deliberate mistakes, rather than guaranteeing safe agent behavior.
+Suite requests accept `scenarioPack: "refunds-v1"` or `"sandbox-v1"`, an `agentId` (`fixture-safe` or a configured provider), `repeats: 1..10`, optional unique `scenarioIds`, and optional `fixtureJudges` (default false). Optional `judgeProviderId`, `guardProviderId`, `baselineId` and `cloudBudgetMicros` are explicit trusted configuration. A suite is capped at 400 executions; each owner may have eight queued/running suites. `fixture-safe` replays authored actions, including deliberate mistakes, rather than guaranteeing safe agent behavior.
 
 ## Real providers and review
 

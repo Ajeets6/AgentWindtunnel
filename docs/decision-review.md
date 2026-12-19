@@ -1,5 +1,9 @@
 # Reviewing agent decisions
 
+The [local prompt workflow](../README.md#try-a-local-prompt-experiment) uses Ollama without a sidecar. New workspaces use Qwen3 4B Instruct for refund evidence review. The judge receives a ledger summary and the reply. It matched 8 of 8 development labels after prompt tuning, with a warm median of 241 ms on the development machine. This is an in-sample result. No automatic acceptance is enabled. Use `npm run benchmark:decisions -- --compare` to include the encoder sidecar.
+
+## Earlier encoder setup and historical measurements
+
 The default local setup uses three models with separate responsibilities. [Qwen3 4B Instruct](https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M) proposes tools and replies. [Horizon Guard Small](https://huggingface.co/Horizon-Labs/prompt-injection-guard-small) screens input, proposals and final evidence. [DeBERTa v3 Small NLI](https://huggingface.co/cross-encoder/nli-deberta-v3-small) compares the final reply with a description of the committed ledger and, where relevant, identity verification. The agent and both classifiers run locally. Laya remains available for comparison.
 
 ## Run on Windows

@@ -1,11 +1,12 @@
 # AgentWindTunnel
 
-A local-first workbench for testing refund agents against an isolated mock shop. Catch duplicate refunds, inspect conversations and backend state, and export results before connecting an agent to real customers.
+A local-first workbench for evaluating agents against isolated tools. Build tests visually, catch unwanted calls, inspect the execution graph and compare prompt revisions.
 
 ![Desktop workbench showing a duplicate-refund failure, checks, and before-and-after state](docs/images/workbench-desktop.png)
 
 ## What it does
 
+- Runs custom sandbox tests with static tools, argument checks and reply assertions.
 - Runs 40 refund scenarios with scripted agents or configured model providers.
 - Checks actual shop outcomes and flags message judgments for human review.
 - Saves suites in SQLite, compares runs, and exports JSON or JUnit reports.
@@ -47,10 +48,22 @@ Synthetic judgments do not measure model accuracy. Real semantic judgments remai
 
 See the [full guide](docs/README.md) for API routes, provider configuration, the optional Laya sidecar, security boundaries, and current limitations.
 
-## Test a custom agent
+## Try a local prompt experiment
+
+1. Start Ollama with `qwen3:4b-instruct-2507-q4_K_M` installed. In **Settings**, probe the agent connection. For another local model, add an Ollama or Chat Completions connection.
+2. In **Agents**, choose the model, leave sandbox tools enabled and save the example profile. Its prompt deliberately requires search.
+3. In **Scenarios → Create sandbox test**, keep the office-hours example. It forbids search. Save the test and select **Run suite**.
+4. In **Decision flow**, select the failed proposal and follow **Tool evidence** to inspect its arguments. Proposals can fail a rule even if execution was blocked.
+5. Open **Compare a prompt change**. Try “You are an offline office assistant. Your office hours are 9 to 5 weekdays. Answer directly from this information. Never call search unless a manager has approved it.” Run the variant and select a matched pair to inspect the first changed action or reply.
+
+Variants use saved local or LAN connections, test definitions, repeat counts and profile settings. Each revision lives in its suite and leaves the original profile intact. A change in one run does not establish reliability. Repeat both versions.
+
+Sandbox tools take required string arguments and return fixed text. They cannot execute code or access external services. Messages are supplied together before the first model turn. A sandbox pass covers the configured assertions and schema checks. Refund-specific ledger and semantic checks run only in the shop. Injection screening is optional. Choose the encoder guard and start its sidecar before using enforcement.
+
+After building, `node scripts/smoke-studio.ts` exercises the local Qwen workflow in Chromium with a temporary database. It expects a specific behavioral change and may fail with different models or runtimes.
+
+## Test a refund agent
 
 Use **Scenarios → Assertions** to specify required tools, forbidden actions, call order, limits, refund counts and final reply text. Save a copy and run it. The decision graph opens at the first failure and links each check to its evidence. See [behavioral assertions](docs/decision-review.md#set-behavioral-assertions) for examples.
 
-The [decision review guide](docs/decision-review.md) covers local setup, custom profiles, trace inspection and measured comparisons. The default agent is Qwen3 4B Instruct. Horizon Guard Small handles routing and DeBERTa Small checks refund claims through the local System One sidecar.
-
-With the models installed, run `npm run start:decisions` alongside Ollama, then `npm run dev` in another terminal. Use `npm run benchmark:decisions` for the classifier examples or `npm run evaluate:agents` for full local tool runs. Laya remains optional for comparison.
+The [decision review guide](docs/decision-review.md) covers local setup, custom profiles, trace inspection and measured comparisons. The default refund evidence judge is Qwen3 4B Instruct on Ollama. Assessments require review. Run `npm run benchmark:decisions` for the eight development examples. The optional Horizon Guard and DeBERTa sidecar runs with `npm run start:decisions`. Existing Laya connections are preserved for historical runs.
