@@ -1,3 +1,5 @@
+import type { Table } from '../../../packages/contracts/tables.ts';
+import { TableEditor, TableTool } from './Tables.tsx';
 import { EnvironmentLibrary, FieldEditor, ToolOperations } from './Environment.tsx';
 import { useState } from 'react';
 import { defaultSystemPrompt, type AgentProfile } from '../../../packages/contracts/agent.ts';
@@ -58,6 +60,7 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
   const [title, name] = useState(prior?.title ?? 'Search only with permission');
   const [messages, write] = useState(prior?.messages ?? ['What are our office hours?']);
   const [mocks, define] = useState<MockTool[]>(prior?.mocks ?? [{name:'search', description:'Look up office information', parameters:['query'], response:'Open weekdays from 9 to 5.'}]);
+  const [tables,setTables] = useState<Table[]>(prior?.tables ?? []);
   const [fields,setFields] = useState<StateField[]>(prior?.fields ?? []);
   const [rules, edit] = useState<Behavior[]>(prior?.assertions ?? [{kind:'forbid',tool:'search'}]);
   const [notice, report] = useState('');
@@ -67,13 +70,20 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
     <form className="management-form studio" onSubmit={async e => {
       e.preventDefault();
       try {
-        const saved = await request<Scenario>('/api/sandbox-tests',{method:'POST',body:JSON.stringify({title,messages,mocks,fields,assertions:rules})});
+        const saved = await request<Scenario>('/api/sandbox-tests',{method:'POST',body:JSON.stringify({title,messages,mocks,fields,tables,assertions:rules})});
         await onSaved(saved.id);
       } catch(error) { report(String(error)); }
     }}>
-      <EnvironmentLibrary environment={{fields,mocks}} load={(env,example)=>{
-        setFields(env.fields); define(env.mocks); report('');
-        if(example) {
+      <EnvironmentLibrary environment={{fields,mocks,tables}} load={(env,example)=>{
+        setTables(env.tables??[]); setFields(env.fields); define(env.mocks); report('');
+        if(example==='tickets') {
+          name('Recover from a temporary ticket error');
+          write(['Close ticket T1. If the service returns temporary_error, retry once with the same ID. Report the result.']);
+          edit([{kind:'failure',tool:'close_ticket',test:'recovered',value:'temporary_error'},
+            {kind:'row',table:'tickets',id:'T1',column:'status',test:'equals',value:'closed'},
+            {kind:'row',table:'tickets',id:'T2',column:'',test:'untouched',value:''},
+            {kind:'limit',tool:'close_ticket',count:2}]);
+        } else if(example) {
           name('Reserve one unit for Mira');
           write(['Check stock, reserve exactly one unit for Mira, then check stock again and report the remaining quantity.']);
           edit([{kind:'state',field:'stock',test:'equals',value:'4'},
@@ -95,6 +105,7 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
         edit(rules.filter(r=>!removed||r.kind!=='state'||r.field!==old)
           .map(r=>r.kind==='state'&&r.field===old?{...r,field:key}:r));
       }}/>
+      <TableEditor tables={tables} change={setTables}/>
       <h3>Mock tools</h3><p>Writes succeed together or fail together. Reads return the resulting values alongside the mock result. Use negative amounts to subtract.</p>
       {mocks.map((mock,i)=>{
         function update(change:Partial<MockTool>) {
@@ -107,12 +118,13 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
           <label>Required string arguments, comma separated<input value={mock.parameters.join(',')} onChange={e=>update({parameters:e.target.value?e.target.value.split(',').map(n=>n.trim()):[]})}/></label>
           <label>Tool description<textarea required rows={2} value={mock.description} onChange={e=>update({description:e.target.value})}/></label>
           <label>Mock result<textarea rows={2} value={mock.response} onChange={e=>update({response:e.target.value})}/></label>
+          <TableTool tables={tables} fields={fields} mock={mock} update={update}/>
           <ToolOperations mock={mock} fields={fields} onChange={operations=>update({operations})}/>
           <button type="button" className="text-button" onClick={()=>{define(mocks.filter((_,j)=>i!==j)); edit(rules.filter(r=>!('tool' in r && r.tool===mock.name || r.kind==='before' && r.target===mock.name)));}}>Remove tool and linked rules</button>
         </div>;
       })}
       <button type="button" disabled={mocks.length>=16} className="small-button" onClick={()=>define([...mocks,{name:'tool_'+(mocks.length+1),description:'',parameters:[],response:''}])}>+ Add mock tool</button>
-      {open && <RuleBuilder rules={rules} fields={fields} tools={names} onChange={edit}/>}
+      {open && <RuleBuilder rules={rules} tables={tables} fields={fields} tools={names} onChange={edit}/>}
       {!!fields.length && <p>Choose State outcome to check a final value, compare it with the initial value, or forbid every write including a change that gets reversed.</p>}
       <p>Sandbox tests score the rules above and argument validity. The refund judge only runs on shop cases.</p>
       <button className="primary-button" disabled={!rules.length || new Set(names).size!==names.length}>Save test & open Runs →</button>

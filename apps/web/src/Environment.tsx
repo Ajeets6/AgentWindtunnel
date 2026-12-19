@@ -1,3 +1,4 @@
+import { ticketExample } from './Tables.tsx';
 import { useEffect, useState } from 'react';
 import { environmentSchema, type Environment, type MockTool, type SavedEnvironment, type StateField } from '../../../packages/contracts/scenario.ts';
 import { request } from './api.ts';
@@ -13,7 +14,7 @@ const inventory: Environment = {
   ],
 };
 
-export function EnvironmentLibrary({environment,load}:{environment:Environment;load:(env:Environment,example:boolean)=>void}) {
+export function EnvironmentLibrary({environment,load}:{environment:Environment;load:(env:Environment,example:boolean|'tickets')=>void}) {
   const [items,setItems] = useState<SavedEnvironment[]>([]);
   const [name,setName] = useState('');
   const [notice,report] = useState('');
@@ -34,11 +35,14 @@ export function EnvironmentLibrary({environment,load}:{environment:Environment;l
   }
   return <section className="env-panel">
     <h3>Environment library</h3>
-    <p>Loading a template replaces the draft fields, tools and checks. Saved tests keep their own copies.</p>
+    <p>Loading a template replaces the draft tables, fields, tools and checks. Saved tests keep their own copies.</p>
     <div className="management-grid">
       <label>Load environment<select value="" onChange={e=>{
         if(e.target.value==='blank') {
           load({fields:[],mocks:[]},false); setName(''); report(''); return;
+        }
+        if(e.target.value==='tickets') {
+          load(ticketExample,'tickets'); setName('Ticket service'); report(''); return;
         }
         const example=e.target.value==='inventory';
         const selected=example ? inventory : items.find(item=>item.id===e.target.value);
@@ -47,7 +51,7 @@ export function EnvironmentLibrary({environment,load}:{environment:Environment;l
           setName(example?'Inventory':items.find(item=>item.id===e.target.value)!.name);
           report('');
         }
-      }}><option value="">Choose a template…</option><option value="blank">Blank environment</option><option value="inventory">Inventory · example test</option>
+      }}><option value="">Choose a template…</option><option value="tickets">Tickets · retry example</option><option value="blank">Blank environment</option><option value="inventory">Inventory · example test</option>
         {items.map((item,i)=><option key={item.id} value={item.id}>{item.name} · #{i+1}</option>)}
       </select></label>
       <label>Environment name<input maxLength={100} placeholder="Name this setup" value={name} onChange={e=>setName(e.target.value)}/></label>
