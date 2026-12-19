@@ -82,6 +82,31 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
       </section>
       <section id="panel-state" role="tabpanel" aria-labelledby="tab-state" className={`inspect-panel state-panel ${tab === 'state' ? 'active' : ''}`}>
         {execution.sandbox ? <>
+          {execution.result?.tables?.current.map(table=>{
+            const initial=execution.result!.tables!.initial.find(t=>t.name===table.name)!;
+            const ids=new Set([...initial.rows,...table.rows].map(r=>r.id));
+            return <section key={table.name}>
+              <h3>{table.name} <span>{initial.rows.length} → {table.rows.length} rows</span></h3>
+              {[...ids].map(id=>{
+                const before=initial.rows.find(r=>r.id===id),after=table.rows.find(r=>r.id===id);
+                const events=execution.events.filter(e=>{
+                  const d=e.data as {table?:string;id?:string};
+                  return d?.table===table.name && d.id===id;
+                });
+                return <details key={id} className="state-order" open={JSON.stringify(before)!==JSON.stringify(after)}>
+                  <summary>{id} · {!before?'Inserted':!after?'Deleted':JSON.stringify(before)!==JSON.stringify(after)?'Updated':'Unchanged'}</summary>
+                  {table.columns.map(c=>{
+                    const from=before?.values[c.name],to=after?.values[c.name];
+                    return <p key={c.name} className="state-values">{c.name} {from===to?JSON.stringify(to):(JSON.stringify(from)??'∅')+' → '+(JSON.stringify(to)??'∅')}</p>;
+                  })}
+                  <div className="flow-related">{events.map(e=><button key={e.id} onClick={click=>{
+                    setSequence(e.sequence);setHighlight(undefined);
+                    click.currentTarget.closest('.inspector')?.querySelector('.run-flow')?.scrollIntoView({block:'nearest'});
+                  }}>#{e.sequence} {e.type.replaceAll('_',' ')}</button>)}</div>
+                </details>;
+              })}
+            </section>;
+          })}
           <h3>Sandbox state <span>{Object.keys(snapshot?.initial ?? {}).length} fields</span></h3>
           {snapshot && Object.entries(snapshot.initial).map(([field,before])=>{
             const after = snapshot.current[field];

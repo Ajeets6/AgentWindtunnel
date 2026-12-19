@@ -1,3 +1,5 @@
+import type { RowEvent } from '../../../packages/contracts/tables.ts';
+type Branch = {left:string; actual:string|null; operator:string; expected:string; matched:boolean; attempt:number; outcome:string};
 import { useLayoutEffect, useRef } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
 import type { Check, Event, StateAccess } from '../../../packages/contracts/scenario.ts';
@@ -21,6 +23,14 @@ function describe(event: Event, fallback?: string) {
     label?: string; turn?: number; proposed?: string[]; amount?: number; status?: string; replay?: boolean };
   const tool = d.tool?.replaceAll('_', ' ');
   switch (event.type) {
+    case 'condition_checked': {
+      const b=event.data as Branch;
+      return ['Attempt '+b.attempt+' · '+(b.matched?b.outcome:'continue'),b.left+' '+b.operator+' '+b.expected];
+    }
+    case 'row_read': case 'row_written': {
+      const row=event.data as RowEvent;
+      return ['Row · '+row.operation,row.table+'['+row.id+']'];
+    }
     case 'state_written': {
       const change = event.data as StateAccess;
       return ['Write · ' + change.field, (change.before || '∅') + ' → ' + (change.after || '∅')];
@@ -97,6 +107,11 @@ export function RunFlow({ execution, selected, onSelect }: {
   const access = ['state_written','state_read'].includes(event.type) ? event.data as StateAccess : undefined;
   const history = access ? nodes.filter(n=>['state_written','state_read'].includes(n.event.type)
     && (n.event.data as StateAccess).field===access.field) : [];
+  const branch=event.type==='condition_checked'?event.data as Branch:undefined;
+  const row=['row_written','row_read'].includes(event.type)?event.data as RowEvent:undefined;
+  const call=event.type==='tool_called'?current:related.find(n=>n.event.type==='tool_called');
+  const attempts=execution.sandbox && call ? nodes.filter(n=>n.event.type==='tool_called' &&
+    (n.event.data as {tool:string}).tool===(call.event.data as {tool:string}).tool) : [];
   const summary = trace.get(sequence)?.title;
   return <section className="run-flow" aria-label="Decision flow">
     <div className="flow-bar">
@@ -131,6 +146,16 @@ export function RunFlow({ execution, selected, onSelect }: {
       <div>
         <div className="flow-id">Event {sequence} / {stage}{current.ms !== undefined && ` · ${current.ms} ms`}</div>
         <h4>{title}</h4>
+        {branch && <p>Observed <b>{JSON.stringify(branch.actual)}</b> · {branch.matched?'Matched. Return '+branch.outcome+' without writing.':'No match. Continue.'}</p>}
+        {row && Object.keys(row.after?.values??row.before?.values??{}).map(key=>{
+          const from=row.before?.values[key], to=row.after?.values[key];
+          return <p className="state-values" key={key}><b>{key}</b> {from===to?JSON.stringify(to):(JSON.stringify(from)??'∅')+' → '+(JSON.stringify(to)??'∅')}</p>;
+        })}
+        {attempts.length>1 && <div className="flow-related"><span>Tool attempts</span>{attempts.map((n,i)=>{
+          const result=nodes.find(item=>item.event.type==='tool_result' && item.event.operationId===n.event.operationId);
+          const error=(result?.event.data as {error?:string}|undefined)?.error;
+          return <button key={n.event.id} onClick={()=>onSelect((result??n).event.sequence)}>Attempt {i+1} · {error??(result?'Returned':'Stopped')}</button>;
+        })}</div>}
         {access && <>
           <p><strong>{access.tool}</strong> · {access.operation === 'read' ? 'Read into tool result' : access.operation === 'add' ? 'Integer adjustment' : 'Value assigned'}</p>
           <div className="flow-related"><span>{access.field} history</span>{history.map(n=>
@@ -138,7 +163,7 @@ export function RunFlow({ execution, selected, onSelect }: {
         </>}
         {linked.map(c => <div key={c.id} className={`flow-reason ${c.status}`}><strong>{c.status.replaceAll('_', ' ')} · {c.label ?? c.id.replaceAll('_', ' ')}</strong>
           <p>{c.detail ?? explanations[c.id]}</p></div>)}
-        {!access && !linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
+        {!access && !branch && !row && !linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
         {dispatched.length > 0 && <div className="flow-related"><span>Tool evidence</span>{dispatched.map(n=>
           <button key={n.event.id} onClick={()=>onSelect(n.event.sequence)}>#{n.event.sequence} {n.title}</button>)}</div>}
         {related.length > 0 && <div className="flow-related"><span>Same operation</span>{related.map(n =>

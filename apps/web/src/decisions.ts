@@ -1,6 +1,7 @@
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
 
 type TraceData = {
+  table?:string; id?:string; operation?:string; left?:string; outcome?:string;
   field?: string; before?: string; after?: string;
   tool?: string; error?: string; kind?: string; source?: string; reviewRequired?: boolean; blocked?: boolean;
   spans?: { verdict: string }[]; label?: string; elapsedMs?: number; turn?: number; proposed?: string[];
@@ -29,6 +30,8 @@ export function decisionTrace(execution: ExecutionView) {
         case 'inference_usage':
           title = data.turn ? `Turn ${data.turn} · ${data.proposed?.length ? 'proposed ' + data.proposed.join(', ') : 'replied'}` : 'Agent inference';
           break;
+        case 'condition_checked': title = data.left+' · '+data.outcome; break;
+        case 'row_read': case 'row_written': title=data.operation+' '+data.table+'['+data.id+']'; break;
         case 'state_read': title = 'Read ' + data.field + ' · ' + data.after; break;
         case 'state_written': title = data.field + ' · ' + data.before + ' → ' + data.after; break;
         case 'tool_called': title = 'Called ' + data.tool; break;
