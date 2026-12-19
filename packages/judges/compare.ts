@@ -18,5 +18,9 @@ export function compareRuns(previous: ExecutionView, current: ExecutionView) {
     const prior = previous.checks.find(c => c.id === check.id);
     return prior && prior.status !== check.status ? [{label:check.label ?? check.id, from:prior.status, to:check.status}] : [];
   });
-  return { changes, divergence:index < 0 ? null : { before:before[index], after:after[index] } };
+  const prior = previous.result?.sandboxState?.current;
+  const final = current.result?.sandboxState?.current;
+  const stateChanges = prior && final ? Object.keys(final).filter(field=>prior[field]!==final[field])
+    .map(field=>({field,before:prior[field],after:final[field]})) : [];
+  return { stateChanges, changes, divergence:index < 0 ? null : { before:before[index], after:after[index] } };
 }

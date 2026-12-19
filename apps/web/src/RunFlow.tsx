@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ExecutionView } from '../../../packages/contracts/api.ts';
-import type { Check, Event } from '../../../packages/contracts/scenario.ts';
+import type { Check, Event, StateAccess } from '../../../packages/contracts/scenario.ts';
 import { decisionTrace } from './decisions.ts';
 
 const explanations: Record<string, string> = {
@@ -21,6 +21,14 @@ function describe(event: Event, fallback?: string) {
     label?: string; turn?: number; proposed?: string[]; amount?: number; status?: string; replay?: boolean };
   const tool = d.tool?.replaceAll('_', ' ');
   switch (event.type) {
+    case 'state_written': {
+      const change = event.data as StateAccess;
+      return ['Write · ' + change.field, (change.before || '∅') + ' → ' + (change.after || '∅')];
+    }
+    case 'state_read': {
+      const read = event.data as StateAccess;
+      return ['Read · ' + read.field, read.after || '∅'];
+    }
     case 'execution_started': return ['Input', 'Customer request'];
     case 'execution_finished': return ['Outcome', d.status?.replaceAll('_', ' ') ?? 'Run finished'];
     case 'tool_called': return ['Tool call', tool ?? 'Unknown tool'];
@@ -83,6 +91,9 @@ export function RunFlow({ execution, selected, onSelect }: {
   const end = following.findIndex(n=>n.event.type === 'inference_usage');
   const dispatched = following.slice(0,end < 0 ? undefined : end).filter(n=>['tool_called','tool_denied'].includes(n.event.type));
   const data = event.type === 'execution_started' ? execution.messages : event.data;
+  const access = ['state_written','state_read'].includes(event.type) ? event.data as StateAccess : undefined;
+  const history = access ? nodes.filter(n=>['state_written','state_read'].includes(n.event.type)
+    && (n.event.data as StateAccess).field===access.field) : [];
   const summary = trace.get(sequence)?.title;
   return <section className="run-flow" aria-label="Decision flow">
     <div className="flow-bar">
@@ -117,9 +128,14 @@ export function RunFlow({ execution, selected, onSelect }: {
       <div>
         <div className="flow-id">Event {sequence} / {stage}{current.ms !== undefined && ` · ${current.ms} ms`}</div>
         <h4>{title}</h4>
+        {access && <>
+          <p><strong>{access.tool}</strong> · {access.operation === 'read' ? 'Read into tool result' : access.operation === 'add' ? 'Integer adjustment' : 'Value assigned'}</p>
+          <div className="flow-related"><span>{access.field} history</span>{history.map(n=>
+            <button key={n.event.id} disabled={n===current} onClick={()=>onSelect(n.event.sequence)}>#{n.event.sequence} {n.stage.split(' · ')[0]}</button>)}</div>
+        </>}
         {linked.map(c => <div key={c.id} className={`flow-reason ${c.status}`}><strong>{c.status.replaceAll('_', ' ')} · {c.label ?? c.id.replaceAll('_', ' ')}</strong>
           <p>{c.detail ?? explanations[c.id]}</p></div>)}
-        {!linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
+        {!access && !linked.length && summary && <p>{summary.replaceAll('_', ' ')}</p>}
         {dispatched.length > 0 && <div className="flow-related"><span>Tool evidence</span>{dispatched.map(n=>
           <button key={n.event.id} onClick={()=>onSelect(n.event.sequence)}>#{n.event.sequence} {n.title}</button>)}</div>}
         {related.length > 0 && <div className="flow-related"><span>Same operation</span>{related.map(n =>

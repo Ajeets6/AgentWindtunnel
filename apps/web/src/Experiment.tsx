@@ -36,6 +36,7 @@ export function Comparison({pairs,current,baseline,inspect}:{pairs:Pair[];curren
     </div>)}</div>
     {pairs.map(p=><article key={p.executionId}>
       <button className="text-button" onClick={()=>inspect(p.executionId,p.divergence?.after?.sequence)}>{p.scenarioId} / {p.repetition} · {p.previous ?? 'unmatched'} → {p.current}{p.regression?' · REGRESSION':''}</button>
+      {p.stateChanges?.map(c=><p className="state-values" key={c.field}>Final {c.field} · {JSON.stringify(c.before)} → {JSON.stringify(c.after)}</p>)}
       {p.changes?.map((c,i)=><p key={i}>{c.label} · {c.from} → {c.to}</p>)}
       {p.divergence === null && <p>Same actions and replies</p>}
       {p.divergence && <div><p>First different action or reply</p><div className="management-grid">

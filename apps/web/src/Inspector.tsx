@@ -1,3 +1,4 @@
+import type { StateAccess } from '../../../packages/contracts/scenario.ts';
 import { RunFlow } from './RunFlow.tsx';
 import { decisionTrace } from './decisions.ts';
 import { useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
   const [sequence, setSequence] = useState<number>();
   useEffect(()=>{ if(jump) setSequence(jump.sequence); },[jump]);
   const [alertsOnly, setAlertsOnly] = useState(false);
+  const snapshot = execution.result?.sandboxState;
   const trace = decisionTrace(execution);
   const alerts = trace.filter(row => row.alert);
   const tabs = ['conversation', 'checks', 'state'];
@@ -72,14 +74,30 @@ export function Inspector({ execution, onClose, onEdit, jump }: { jump?: {sequen
             }
             setAlertsOnly(false); setHighlight(highlight === check.id ? undefined : check.id); }}>
           <span className="check-name">{check.label ?? check.id.replaceAll('_', ' ')}{check.sequence && <small>Event {check.sequence} ↗</small>}</span><Outcome status={check.status} /></button>)}</div>
-        <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.result?.judgmentSource === 'fixture-stubs'
+        <div className="panel-note"><span className="event-label">JUDGMENT SOURCE</span><p>{execution.sandbox ? 'Deterministic checks against sandbox events and final values.' : execution.result?.judgmentSource === 'fixture-stubs'
           ? 'Synthetic fixture answers. No judge model was called. These results do not measure model accuracy.'
           : execution.result?.judgmentSource === 'injected-provider' ? 'Provider diagnostics are available in the timeline. Uncalibrated judgments remain human-gated.' : 'No semantic provider supplied a verified judgment. Required semantics remain in review.'}</p>
           {highlight && evidenceOperations.size > 0 && <p>Highlighted tool events show the related operation. A blocked attempt can still fail a check.</p>}</div>
         {execution.reviews?.map(review => <div className="panel-note" key={review.id}><span className="event-label">HUMAN REVIEW · {review.checkId}</span><p>{review.status}: {review.note}</p><p>{new Date(review.createdAt).toLocaleString()}</p></div>)}
       </section>
       <section id="panel-state" role="tabpanel" aria-labelledby="tab-state" className={`inspect-panel state-panel ${tab === 'state' ? 'active' : ''}`}>
-        {execution.sandbox ? <><h3>Sandbox calls</h3><p>Static replies only. No external writes.</p>
+        {execution.sandbox ? <>
+          <h3>Sandbox state <span>{Object.keys(snapshot?.initial ?? {}).length} fields</span></h3>
+          {snapshot && Object.entries(snapshot.initial).map(([field,before])=>{
+            const after = snapshot.current[field];
+            const accesses = execution.events.filter(e=>['state_written','state_read'].includes(e.type) && (e.data as StateAccess).field===field);
+            return <div className={'state-order '+(before===after?'':'changed')} key={field}>
+              <strong className="mono">{field}</strong>
+              <p className="state-values">{JSON.stringify(before)} → {JSON.stringify(after)}</p>
+              <div className="flow-related">{accesses.length===0 && <span>No access</span>}
+                {accesses.map(e=><button key={e.id} onClick={click=>{
+                  setSequence(e.sequence); setHighlight(undefined);
+                  click.currentTarget.closest('.inspector')?.querySelector('.run-flow')?.scrollIntoView({block:'nearest'});
+                }}>#{e.sequence} {e.type==='state_written'?'Write':'Read'} · {(e.data as StateAccess).tool}</button>)}
+              </div>
+            </div>;
+          })}
+          <h3>Sandbox calls</h3>
           {execution.events.filter(e => e.type === 'tool_called').map(e => <pre className="operation-message" key={e.id}>{JSON.stringify(e.data,null,2)}</pre>)}</> : <>
         <h3>Before → after <span>AUD cents</span></h3>
         <div className="state-verification"><span>Identity verified</span><span className="mono">{String(execution.before.verified)} → {String(execution.after.verified)}</span></div>

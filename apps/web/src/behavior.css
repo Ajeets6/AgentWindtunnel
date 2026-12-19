@@ -76,3 +76,7 @@
   .flow-rail { padding-inline: 16px; gap: 36px; }
   .flow-controls button { min-height: 36px; }
 }
+.state-values { font: 13px/1.6 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.state-panel .state-order { overflow-wrap: anywhere; }
+.flow-related button:disabled { font-weight: bold; color: #214a38; background: #def1df; }
+.flow-related button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
