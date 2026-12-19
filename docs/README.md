@@ -52,7 +52,8 @@ The browser uses its session cookie. Internal clients can use a session's bearer
 | `GET /api/executions/:id` | Owned execution details |
 | `POST /api/executions/:id/reviews` | Append a semantic human label without changing original checks |
 | `GET /api/reviews` | Operational review counts and matrix; no accuracy claim |
-| `POST /api/sandbox-tests` | Save an immutable test with messages, mocks and assertions for the sandbox-v1 pack |
+| `GET /api/environments`, `POST /api/environments` | List owner-scoped templates or save a named copy with fields and mock tools |
+| `POST /api/sandbox-tests` | Save an immutable test with messages, initial fields, mock operations and assertions for the sandbox-v1 pack |
 | `POST /api/suites/:id/variant` | Rerun a completed local profile suite with a revised prompt |
 | `POST /api/scenarios` | Create an immutable copy with reviewed messages/actions |
 | `POST /api/providers`, `POST /api/providers/test` | Explicit provider roles/configuration and synthetic availability/tool probes |

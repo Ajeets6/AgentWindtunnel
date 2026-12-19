@@ -113,6 +113,7 @@ export function TestEditor({ source, onSaved }: {source?: Scenario; onSaved: (id
       })}
       <button type="button" disabled={mocks.length>=16} className="small-button" onClick={()=>define([...mocks,{name:'tool_'+(mocks.length+1),description:'',parameters:[],response:''}])}>+ Add mock tool</button>
       {open && <RuleBuilder rules={rules} fields={fields} tools={names} onChange={edit}/>}
+      {!!fields.length && <p>Choose State outcome to check a final value, compare it with the initial value, or forbid every write including a change that gets reversed.</p>}
       <p>Sandbox tests score the rules above and argument validity. The refund judge only runs on shop cases.</p>
       <button className="primary-button" disabled={!rules.length || new Set(names).size!==names.length}>Save test & open Runs →</button>
       {notice && <p role="alert">{notice}</p>}

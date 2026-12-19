@@ -90,7 +90,10 @@ export function RunFlow({ execution, selected, onSelect }: {
   const following = proposal ? nodes.slice(nodes.indexOf(current)+1) : [];
   const end = following.findIndex(n=>n.event.type === 'inference_usage');
   const dispatched = following.slice(0,end < 0 ? undefined : end).filter(n=>['tool_called','tool_denied'].includes(n.event.type));
-  const data = event.type === 'execution_started' ? execution.messages : event.data;
+  const snapshot = execution.result?.sandboxState;
+  const data = event.type === 'execution_started'
+    ? snapshot ? { messages:execution.messages, initial:snapshot.initial } : execution.messages
+    : event.type === 'execution_finished' && snapshot ? { status:execution.status, final:snapshot.current } : event.data;
   const access = ['state_written','state_read'].includes(event.type) ? event.data as StateAccess : undefined;
   const history = access ? nodes.filter(n=>['state_written','state_read'].includes(n.event.type)
     && (n.event.data as StateAccess).field===access.field) : [];

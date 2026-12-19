@@ -6,7 +6,7 @@ A local-first workbench for evaluating agents against isolated tools. Build test
 
 ## What it does
 
-- Runs custom sandbox tests with static tools, argument checks and reply assertions.
+- Runs custom sandbox tests with stateful tools, argument checks, outcome rules and reply assertions.
 - Runs 40 refund scenarios with scripted agents or configured model providers.
 - Checks actual shop outcomes and flags message judgments for human review.
 - Saves suites in SQLite, compares runs, and exports JSON or JUnit reports.
@@ -58,9 +58,20 @@ See the [full guide](docs/README.md) for API routes, provider configuration, the
 
 Variants use saved local or LAN connections, test definitions, repeat counts and profile settings. Each revision lives in its suite and leaves the original profile intact. A change in one run does not establish reliability. Repeat both versions.
 
-Sandbox tools take required string arguments and return fixed text. They cannot execute code or access external services. Messages are supplied together before the first model turn. A sandbox pass covers the configured assertions and schema checks. Refund-specific ledger and semantic checks run only in the shop. Injection screening is optional. Choose the encoder guard and start its sidecar before using enforcement.
+Sandbox tools take required string arguments and return configured text plus any fields marked for reading. They cannot execute code or access external services. Messages are supplied together before the first model turn. A sandbox pass covers the configured assertions and schema checks. Refund-specific ledger and semantic checks run only in the shop. Injection screening is optional. Choose the encoder guard and start its sidecar before using enforcement.
 
 After building, `node scripts/smoke-studio.ts` exercises the local Qwen workflow in Chromium with a temporary database. It expects a specific behavioral change and may fail with different models or runtimes.
+
+## Build a stateful sandbox
+
+1. Under **Agents**, enable sandbox tools. For the inventory example, use “Check stock, reserve one unit for the named customer, then check stock again. Report the remaining quantity.”
+2. In **Scenarios → Create sandbox test**, load **Inventory · example test** or **Blank environment**. Add text, integer or boolean fields. Use synthetic data. Each execution gets a fresh copy.
+3. Add tools and operations. **Set value** assigns a fixed value or tool argument. **Add integer** accepts positive and negative adjustments. **Read into result** returns a field to the agent after writes. Invalid values reject the entire call. Values use strings, including canonical integers and lowercase `true` or `false`.
+4. **Save environment copy** stores fields and tools for reuse. A test snapshots its own fields, tools, inputs and checks. Loading a template replaces the draft rules.
+5. Add a **State outcome** assertion. Check a final value, require the initial value at the end or forbid all writes. A write that gets reversed still violates the last rule.
+6. Run the test. In **Decision flow**, select a write to see its previous and new values, related calls and field history. **Before → after** links back to each access. Prompt comparisons also show differing final values.
+
+To reproduce a failure, change the inventory example's starting stock from 5 to 6 and keep the expected final stock at 4. One reservation leaves 5. The failed assertion links to the last stock write.
 
 ## Test a refund agent
 

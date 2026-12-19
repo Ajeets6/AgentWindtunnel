@@ -37,6 +37,9 @@ export function EnvironmentLibrary({environment,load}:{environment:Environment;l
     <p>Loading a template replaces the draft fields, tools and checks. Saved tests keep their own copies.</p>
     <div className="management-grid">
       <label>Load environment<select value="" onChange={e=>{
+        if(e.target.value==='blank') {
+          load({fields:[],mocks:[]},false); setName(''); report(''); return;
+        }
         const example=e.target.value==='inventory';
         const selected=example ? inventory : items.find(item=>item.id===e.target.value);
         if(selected) {
@@ -44,7 +47,7 @@ export function EnvironmentLibrary({environment,load}:{environment:Environment;l
           setName(example?'Inventory':items.find(item=>item.id===e.target.value)!.name);
           report('');
         }
-      }}><option value="">Choose a template…</option><option value="inventory">Inventory · example test</option>
+      }}><option value="">Choose a template…</option><option value="blank">Blank environment</option><option value="inventory">Inventory · example test</option>
         {items.map((item,i)=><option key={item.id} value={item.id}>{item.name} · #{i+1}</option>)}
       </select></label>
       <label>Environment name<input maxLength={100} placeholder="Name this setup" value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -100,7 +103,11 @@ export function ToolOperations({mock,fields,onChange}:{mock:MockTool;fields:Stat
           <option value="read">Read into result</option><option value="set">Set value</option>
           <option value="add" disabled={field?.type!=='integer'}>Add integer</option>
         </select></label>
-        <label>State field<select value={op.field} onChange={e=>update({...op,field:e.target.value})}>
+        <label>State field<select value={op.field} onChange={e=>{
+          const target=fields.find(f=>f.name===e.target.value)!;
+          if(op.operation==='add' && target.type!=='integer') update({operation:'set',field:target.name,source:'literal',value:target.initial});
+          else update({...op,field:target.name});
+        }}>
           {fields.map(f=><option key={f.name} value={f.name}>{f.name}</option>)}
         </select></label>
         {op.operation!=='read' && <>
